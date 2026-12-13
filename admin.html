@@ -68,12 +68,14 @@
     "https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=" + encodeURIComponent(joinUrl);
 
   const langSel = document.getElementById("lang");
-  window.CONFIG.speakerLanguages.forEach((l) => {
+  window.CONFIG.languages.forEach((l) => {
     const o = document.createElement("option");
-    o.value = l.code;
+    o.value = l.speech;      // speech recognition code, e.g. ms-MY
+    o.dataset.code = l.code; // translation code, e.g. ms
     o.textContent = l.label;
     langSel.appendChild(o);
   });
+  const speakerCode = () => langSel.selectedOptions[0].dataset.code;
 
   const setDot = (id, state) => {
     const el = document.getElementById(id);
@@ -132,15 +134,18 @@
     if (!text) return;
     seq += 1;
     const id = seq;
-    const base = { seq: id, source: text, translations: {} };
-    channel && channel.send(base);
+    const source = speakerCode();
+    channel && channel.send({ seq: id, source: text, sourceLang: source, translations: {} });
     addLine(text);
 
-    const targets = window.CONFIG.targetLanguages.filter((l) => l.code !== "en");
-    const results = await Promise.all(targets.map(async (l) => [l.code, await translateText(text, l.code)]));
+    // Translate only into languages other than the speaker's own.
+    const targets = window.CONFIG.languages.filter((l) => l.code !== source);
+    const results = await Promise.all(
+      targets.map(async (l) => [l.code, await translateText(text, l.code, source)])
+    );
     const translations = {};
     results.forEach(([code, t]) => { if (t) translations[code] = t; });
-    channel && channel.send({ seq: id, source: text, translations });
+    channel && channel.send({ seq: id, source: text, sourceLang: source, translations });
   }
 
   function buildRecognizer() {

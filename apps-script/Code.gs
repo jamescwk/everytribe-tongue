@@ -6,11 +6,12 @@
 
 function doGet(e) {
   var text = ((e.parameter && e.parameter.text) || "").slice(0, 1000);
+  var source = (e.parameter && e.parameter.source) || "en";
   var target = (e.parameter && e.parameter.target) || "en";
   var translation = "";
   try {
-    if (text) {
-      translation = LanguageApp.translate(text, "en", target);
+    if (text && source !== target) {
+      translation = LanguageApp.translate(text, source, target);
     }
   } catch (err) {
     translation = "";

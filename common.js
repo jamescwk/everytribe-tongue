@@ -35,13 +35,16 @@ async function openSessionChannel(sessionId, onMessage) {
   };
 }
 
-// Translates one sentence into one language. Returns "" if unavailable.
-async function translateText(text, target) {
+// Translates one sentence from the speaker's language into one target language.
+// Returns "" if unavailable.
+async function translateText(text, target, source) {
   const url = window.CONFIG.translateUrl;
   if (!url || !text) return "";
   try {
     const res = await fetch(
-      url + "?text=" + encodeURIComponent(text) + "&target=" + encodeURIComponent(target)
+      url + "?text=" + encodeURIComponent(text) +
+      "&source=" + encodeURIComponent(source) +
+      "&target=" + encodeURIComponent(target)
     );
     const data = await res.json();
     return data.translation || "";
