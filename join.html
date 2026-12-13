@@ -188,7 +188,7 @@
   function updateStatus() {
     const chip = $("chip"), banner = $("banner");
     const offline = navigator.onLine === false;
-    const speakerHere = speaker.seen && Date.now() - speaker.at < 20000;
+    const speakerHere = speaker.seen && Date.now() - speaker.at < (cfg.heartbeatSeconds || 15) * 2500;
     let state = "wait", text = "Connecting", note = "";
     if (offline || linkState === "offline") {
       state = "off"; text = offline ? "Offline" : "Reconnecting";

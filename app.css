@@ -74,6 +74,7 @@ body.adm { background: var(--paper); color: var(--ink); min-height: 100vh; }
   background: var(--night-2); color: var(--mist); border: 1px solid var(--night-3); border-radius: 10px;
 }
 
+.hint { margin: 0; padding: 12px 14px; background: var(--night-2); border-left: 3px solid var(--lamp); border-radius: 10px; color: var(--mist); font-size: 16px; }
 .go {
   width: 100%; min-height: 70px; border: 0; border-radius: 999px;
   font-size: 23px; font-weight: 650; background: var(--lamp); color: var(--lamp-ink);

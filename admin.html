@@ -30,6 +30,8 @@
       <select id="lang"></select>
     </div>
 
+    <p class="hint" id="micHint">Before you start: plug in your microphone, press Test microphone, and speak. The bar should move. If it doesn't, choose the right microphone in your computer's sound settings.</p>
+
     <button class="go" id="toggle" type="button">Start</button>
 
     <div class="meter-row">
@@ -68,8 +70,10 @@
       <div class="row">
         <button class="btn" id="download" type="button">Download transcript</button>
         <button class="btn" id="newSession" type="button">Start a new session</button>
+        <button class="btn" id="report" type="button">Report a problem</button>
       </div>
       <p class="small-note" id="sessionNote"></p>
+      <p class="small-note" id="reportNote" hidden></p>
     </section>
   </aside>
 </main>
@@ -81,7 +85,17 @@
 (function () {
   const cfg = window.CONFIG;
   const $ = (id) => document.getElementById(id);
+  const VERSION = "2026-12-13b";
   registerWorker();
+
+  // Short diary of what happened, used by "Report a problem". Never contains caption text.
+  const eventLog = [];
+  function log(msg) {
+    eventLog.push(new Date().toTimeString().slice(0, 8) + " " + msg);
+    if (eventLog.length > 40) eventLog.shift();
+  }
+  window.addEventListener("error", (e) => log("page error: " + (e.message || "unknown")));
+  window.addEventListener("unhandledrejection", (e) => log("page error: " + ((e.reason && e.reason.message) || e.reason || "unknown")));
 
   const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SpeechRec) {
@@ -160,7 +174,7 @@
   // ---------- Live channel ----------
   let bus = null;
   function startBus() {
-    openSessionChannel(sessionId, (st) => { linkState = st; if (st === "online") flush(); updateUI(); }).then((b) => {
+    openSessionChannel(sessionId, (st) => { linkState = st; log("link " + st); if (st === "online") flush(); updateUI(); }).then((b) => {
       bus = b;
       bus.on("hello", onHello);
       $("mode").textContent = b.mode === "live"
@@ -171,15 +185,21 @@
     });
   }
 
-  let flushing = false;
+  let flushing = false, lastSendAt = 0, lastFlushFailed = false;
   async function flush() {
     if (flushing || !bus) return;
     flushing = true;
     try {
       while (queue.length) {
+        // Space messages out so a backlog never floods the free live link.
+        const gap = (cfg.sendSpacingMs || 0) - (Date.now() - lastSendAt);
+        if (gap > 0) await sleep(gap);
+        if (!queue.length) break;
         const item = queue[0];
         const ok = await bus.send(item.event, item.payload);
-        if (!ok) break;
+        lastSendAt = Date.now();
+        if (!ok) { if (!lastFlushFailed) log("send failed, " + queue.length + " waiting"); lastFlushFailed = true; break; }
+        if (lastFlushFailed) { log("sending again"); lastFlushFailed = false; }
         const i = queue.indexOf(item);
         if (i >= 0) queue.splice(i, 1);
       }
@@ -197,7 +217,7 @@
 
   // Heartbeat tells phones the speaker is here, even in quiet moments.
   function beat() { if (bus) bus.send("heartbeat", { running, seq, t: Date.now() }); }
-  setInterval(beat, 5000);
+  setInterval(beat, (cfg.heartbeatSeconds || 15) * 1000);
 
   // A phone that just (re)connected asks for the lines it missed.
   let helloSince = null, helloTimer = null;
@@ -210,9 +230,20 @@
       const lines = history.filter((h) => h.seq > from).slice(-40).map(pub);
       for (let i = 0; i < lines.length; i += 6) {
         await bus.send("history", { lines: lines.slice(i, i + 6) });
+        await sleep(cfg.sendSpacingMs || 800);
       }
       beat();
     }, 900);
+  }
+
+  // One update per sentence: wait a moment so all translations travel together.
+  const updateTimers = new Map();
+  function scheduleUpdate(item) {
+    if (updateTimers.has(item.seq)) return;
+    updateTimers.set(item.seq, setTimeout(() => {
+      updateTimers.delete(item.seq);
+      enqueue("caption", pub(item), "c" + item.seq);
+    }, 1200));
   }
 
   // ---------- Translation with retry ----------
@@ -228,10 +259,11 @@
       consecutiveFails = 0;
     } else {
       consecutiveFails++;
+      log("translation failed (" + code + ", try " + item.tries[code] + ")");
       if (consecutiveFails >= 5) { pauseTranslateUntil = Date.now() + 20000; consecutiveFails = 3; }
     }
     persist();
-    enqueue("caption", pub(item), "c" + item.seq);
+    scheduleUpdate(item);
     updateUI();
   }
   // Every 8 seconds, retry lines that are still missing a translation (newest first).
@@ -282,6 +314,7 @@
     };
     r.onerror = (e) => {
       if (e.error === "no-speech" || e.error === "aborted") return; // normal pauses
+      log("speech error: " + e.error);
       if (e.error === "not-allowed" || e.error === "service-not-allowed") { mic = "blocked"; running = false; stopMeter(); setButton(); }
       else if (e.error === "network") speechError = "network";
       else speechError = e.error;
@@ -295,7 +328,7 @@
   }
 
   // ---------- Microphone level ----------
-  let micStream = null, audioCtx = null, analyser = null, meterRaf = 0, lastSound = Date.now(), testing = false;
+  let micStream = null, audioCtx = null, analyser = null, meterRaf = 0, lastSound = Date.now(), testing = false, heardSound = false;
   async function startMeter() {
     if (micStream) return true;
     try {
@@ -311,7 +344,7 @@
         analyser.getByteTimeDomainData(buf);
         let peak = 0;
         for (let i = 0; i < buf.length; i++) peak = Math.max(peak, Math.abs(buf[i] - 128) / 128);
-        if (peak > 0.05) { lastSound = Date.now(); if (mic === "quiet") mic = "ok"; }
+        if (peak > 0.05) { lastSound = Date.now(); if (!heardSound) { heardSound = true; updateUI(); } if (mic === "quiet") mic = "ok"; }
         else if ((running || testing) && Date.now() - lastSound > 10000) mic = "quiet";
         $("meterFill").style.width = Math.min(100, Math.round(peak * 220)) + "%";
         updateMicText();
@@ -321,6 +354,7 @@
       return true;
     } catch (e) {
       mic = "blocked";
+      log("microphone blocked or missing");
       updateUI();
       return false;
     }
@@ -457,13 +491,14 @@
       title = "Listening";
       text = "Captions are going out to participants.";
     }
+    $("micHint").hidden = running || heardSound;
     $("stateTitle").textContent = title;
     $("stateText").textContent = text;
     $("sessionNote").textContent = history.length ? history.length + " lines this session. Saved on this laptop." : "Nothing recorded yet.";
     renderFeed();
   }
-  window.addEventListener("online", () => { flush(); updateUI(); });
-  window.addEventListener("offline", updateUI);
+  window.addEventListener("online", () => { log("internet back"); flush(); updateUI(); });
+  window.addEventListener("offline", () => { log("internet lost"); updateUI(); });
   setInterval(updateUI, 4000);
 
   // ---------- Share, download, new session ----------
@@ -491,6 +526,38 @@
     a.download = "captions-" + sessionId + "-" + new Date().toISOString().slice(0, 10) + ".txt";
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  });
+
+  function buildReport() {
+    const out = [];
+    out.push("Every Tribe & Tongue problem report");
+    out.push("Time: " + new Date().toString());
+    out.push("Version: " + VERSION + "   Session: " + sessionId + "   Lines: " + history.length);
+    out.push("Browser: " + navigator.userAgent);
+    out.push("Screen: " + screen.width + "x" + screen.height);
+    out.push("Internet: " + (navigator.onLine === false ? "offline" : "online") + "   Link: " + linkState + (bus ? " (" + bus.mode + ")" : ""));
+    out.push("Running: " + (running ? "yes" : "no") + "   Microphone: " + mic + "   Sound heard: " + (heardSound ? "yes" : "no"));
+    out.push("Speech problem: " + (speechError || "none") + "   Speaker language: " + langSel.value);
+    out.push("Waiting to send: " + queue.length);
+    out.push("Translation: " + (translationOn() ? "on" : "off") + "   Languages: " + (cfg.translateNow || []).join(", ") +
+      "   Calls used: " + calls + "/" + (cfg.maxTranslationCalls || "no limit") +
+      "   Lines waiting: " + missingCount() + "   Failures in a row: " + consecutiveFails);
+    out.push("");
+    out.push("Recent events:");
+    (eventLog.length ? eventLog : ["(none)"]).forEach((l) => out.push("  " + l));
+    return out.join("\n");
+  }
+  $("report").addEventListener("click", async () => {
+    const text = buildReport();
+    const number = String(cfg.supportWhatsApp || "").replace(/\D/g, "");
+    window.open("https://wa.me/" + number + "?text=" + encodeURIComponent(text.slice(0, 1500)), "_blank", "noopener");
+    let copied = false;
+    try { await navigator.clipboard.writeText(text); copied = true; } catch (e) { /* ignore */ }
+    const note = $("reportNote");
+    note.hidden = false;
+    note.textContent = copied
+      ? "The report is copied. If WhatsApp opened, press send. If not, paste it into a message to the person helping you. It contains no captions."
+      : "WhatsApp should have opened with the report. It contains no captions.";
   });
 
   $("newSession").addEventListener("click", () => {

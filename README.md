@@ -29,6 +29,12 @@ No accounts, no app install for participants.
 - **Translation:** each line is retried (newest first) until it arrives. Until then participants see the original text, marked as such.
 - **Not covered:** speech recognition still needs internet (Chrome sends audio to Google). A fully offline mode would need a local speech engine and server, and is a separate project.
 
+## Message volume and problem reports
+
+- The free live link has a per-second message limit (Supabase free: 100 per second, unverified how it counts). The admin page sends one caption per sentence plus one combined translation update, spaces messages at least `sendSpacingMs` apart, and sends a heartbeat every `heartbeatSeconds`. Tune these in `config.js`.
+- **Report a problem** (admin page) copies a short report (browser, connection, microphone, translation status, recent events; no captions) and opens WhatsApp. Set `supportWhatsApp` in `config.js` to your number, digits only with country code.
+- The admin page shows a reminder to plug in and test the microphone until sound has been heard.
+
 ## Files
 
 - `index.html`: landing page

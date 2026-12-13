@@ -16,6 +16,16 @@ window.CONFIG = {
   // Stop translating after this many calls in one session (each sentence uses one call per language).
   maxTranslationCalls: 2000,
 
+  // Message pacing for the free live link (Supabase free plan: 100 messages per second, unverified how counted).
+  // Minimum gap between messages the admin sends, in milliseconds.
+  sendSpacingMs: 800,
+  // How often the admin page tells phones "the speaker is here", in seconds.
+  heartbeatSeconds: 15,
+
+  // WhatsApp number that "Report a problem" sends to, digits only with country code (for example 60123456789).
+  // Leave empty and the admin chooses a contact in WhatsApp.
+  supportWhatsApp: "",
+
   // Languages participants can read. "code" is the translation target; "speech" is the
   // speaker-side recognition code used when that language is spoken.
   // Codes are unverified against the translation service. Check each one before the venue goes live.
