@@ -22,14 +22,25 @@ No accounts, no app install for participants.
 3. **Hosting:** put the folder on a static host with https, such as GitHub Pages or Netlify. Open the admin page from that address.
 4. **Rehearse:** run a full session with a phone on mobile data and one on Wi-Fi.
 
+## Weak or intermittent internet (built in)
+
+- **Admin:** captions are saved on the laptop and sent when the connection returns. The link stays the same after a reload or crash (for 6 hours). Plain-language status says what is wrong. The microphone has a level bar and a test button. The laptop screen is kept awake while speaking. The transcript can be downloaded.
+- **Participants:** phones keep the captions they have read, ask the admin for any lines they missed when they reconnect, and show whether the speaker is live. Pages are saved on the phone, so they still open on a weak connection.
+- **Translation:** each line is retried (newest first) until it arrives. Until then participants see the original text, marked as such.
+- **Not covered:** speech recognition still needs internet (Chrome sends audio to Google). A fully offline mode would need a local speech engine and server, and is a separate project.
+
 ## Files
 
-- `admin.html`: admin page (speech, lights, share link and QR)
-- `join.html`: participant page (language choice, captions, text size)
-- `common.js`: live channel and translation helpers
+- `index.html`: landing page
+- `admin.html`: admin page (speech, status, invite, transcript)
+- `join.html`: participant page (language, captions, text size, light/dark)
+- `app.css`: all styles
+- `common.js`: live channel with reconnect, translation with retry
 - `config.js`: all settings (edit this file only)
+- `sw.js`: saves pages on each device for weak connections
+- `vendor/qrcode.js`: QR code library (MIT), so the QR works without internet
 - `apps-script/Code.gs`: optional free translation endpoint
 
 ## Status
 
-Prototype. Not yet tested on a real service. Translation quality for Vietnamese, Chinese, and Malay must be checked against real sentences before use. Speaker languages other than English depend on Chrome's recognition support, which should be verified.
+Prototype. Tested in headless Chrome with a simulated microphone, speech, and translation service (outage, recovery, late join, reload). Not yet tested on real phones, a real Supabase link, or real venues. Verify language codes and translation quality for each language before use.

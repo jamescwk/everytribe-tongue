@@ -2,125 +2,241 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Live Captions</title>
-<style>
-  body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; color: #111; background: #fff; }
-  .top { position: sticky; top: 0; background: #fff; padding-bottom: 10px; border-bottom: 1px solid #eee; }
-  .langs { display: flex; flex-wrap: wrap; gap: 8px; }
-  .langs button { font-size: 16px; padding: 10px 14px; border: 1px solid #bbb; border-radius: 8px; background: #fff; cursor: pointer; }
-  .langs button.on { background: #1a6fd1; color: #fff; border-color: #1a6fd1; }
-  .sizes { margin-top: 8px; }
-  .sizes button { font-size: 16px; padding: 6px 12px; cursor: pointer; }
-  .status { font-size: 14px; color: #666; margin-top: 8px; }
-  #captions { font-size: 26px; line-height: 1.5; margin-top: 12px; }
-  #captions p { margin: 0 0 14px; }
-  #captions p.pending { color: #888; font-size: 0.8em; }
-  .msg { font-size: 18px; padding: 24px 0; }
-</style>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<title>Live captions · Every Tribe &amp; Tongue</title>
+<link rel="stylesheet" href="app.css">
 </head>
-<body>
-<div class="top">
-  <div class="langs" id="langs"></div>
-  <div class="sizes">
-    <button id="smaller">A-</button>
-    <button id="bigger">A+</button>
+<body class="reader" data-theme="dark">
+
+<header class="rbar">
+  <div class="rbar-top">
+    <span class="wordmark">Every Tribe &amp; Tongue</span>
+    <span class="chip" id="chip" data-state="wait" role="status">Connecting</span>
   </div>
-  <div class="status" id="status"></div>
-</div>
-<div id="captions"><p class="msg" id="empty">Waiting for the speaker...</p></div>
+  <div class="tools">
+    <button class="lang-btn" id="langBtn" type="button" aria-haspopup="dialog">
+      <span id="langLabel">Choose language</span>
+      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <button class="tool-btn" id="smaller" type="button" aria-label="Smaller text">A&#8722;</button>
+    <button class="tool-btn" id="bigger" type="button" aria-label="Larger text">A+</button>
+    <button class="tool-btn" id="theme" type="button" aria-label="Switch between dark and light">
+      <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M16 11.5A6.5 6.5 0 0 1 8.5 4 6.5 6.5 0 1 0 16 11.5z" fill="currentColor"/></svg>
+    </button>
+  </div>
+</header>
+
+<div class="banner" id="banner" hidden></div>
+
+<main class="stream" id="stream" aria-live="polite" aria-relevant="additions text">
+  <p class="empty" id="empty">Waiting for the speaker. Captions appear here as they speak.</p>
+</main>
+
+<button class="jump" id="jump" type="button" hidden>Back to latest</button>
+
+<dialog class="sheet" id="sheet" aria-labelledby="sheetTitle">
+  <h2 id="sheetTitle" tabindex="-1">Choose your language</h2>
+  <ul class="lang-list" id="langList"></ul>
+</dialog>
 
 <script src="config.js"></script>
 <script src="common.js"></script>
 <script>
+(function () {
+  const cfg = window.CONFIG;
+  const $ = (id) => document.getElementById(id);
+  registerWorker();
+
   const params = new URLSearchParams(location.search);
-  const sessionId = (params.get("s") || "").toUpperCase();
-  const statusEl = document.getElementById("status");
-  const captions = document.getElementById("captions");
-  const empty = document.getElementById("empty");
-
+  const sessionId = (params.get("s") || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
   if (!sessionId) {
-    empty.textContent = "This link is incomplete. Please ask the admin for the link again.";
-    throw new Error("no session");
+    $("empty").textContent = "This link is incomplete. Ask the admin to send the link again.";
+    $("chip").textContent = "No session";
+    $("chip").dataset.state = "off";
+    return;
   }
 
-  // Language choice, remembered on this phone
-  let lang = localStorage.getItem("lang") || "en";
-  const langsEl = document.getElementById("langs");
-  function renderLangs() {
-    langsEl.innerHTML = "";
-    window.CONFIG.languages.forEach((l) => {
+  // Languages on offer: the ones the admin translates into.
+  const offered = cfg.languages.filter((l) => (cfg.translateNow || []).includes(l.code));
+  const langs = offered.length ? offered : cfg.languages;
+  const labelOf = (code) => (cfg.languages.find((l) => l.code === code) || {}).label || code;
+
+  // ---------- Phone settings (remembered) ----------
+  let lang = loadJSON("et-lang", null);
+  if (lang && !langs.some((l) => l.code === lang)) lang = null;
+  let size = Number(loadJSON("et-size", 26)) || 26;
+  let theme = loadJSON("et-theme", "dark");
+
+  function applyTheme() { document.body.dataset.theme = theme; }
+  function applySize() { size = Math.min(46, Math.max(18, size)); document.documentElement.style.setProperty("--cap", size + "px"); saveJSON("et-size", size); }
+  $("theme").addEventListener("click", () => { theme = theme === "dark" ? "light" : "dark"; saveJSON("et-theme", theme); applyTheme(); });
+  $("bigger").addEventListener("click", () => { size += 4; applySize(); });
+  $("smaller").addEventListener("click", () => { size -= 4; applySize(); });
+  applyTheme(); applySize();
+
+  // ---------- Language sheet ----------
+  const sheet = $("sheet");
+  function drawLangList() {
+    const ul = $("langList");
+    ul.innerHTML = "";
+    langs.forEach((l) => {
+      const li = document.createElement("li");
       const b = document.createElement("button");
+      b.type = "button";
       b.textContent = l.label;
-      if (l.code === lang) b.classList.add("on");
-      b.addEventListener("click", () => {
-        lang = l.code;
-        localStorage.setItem("lang", lang);
-        renderLangs();
-        redraw();
-      });
-      langsEl.appendChild(b);
-    });
-  }
-
-  // Font size, remembered on this phone
-  let size = Number(localStorage.getItem("size") || 26);
-  const setSize = (n) => {
-    size = Math.min(44, Math.max(18, n));
-    captions.style.fontSize = size + "px";
-    localStorage.setItem("size", size);
-  };
-  document.getElementById("bigger").addEventListener("click", () => setSize(size + 4));
-  document.getElementById("smaller").addEventListener("click", () => setSize(size - 4));
-  setSize(size);
-
-  // Lines received so far, keyed by sequence number
-  const lines = new Map();
-  function redraw() {
-    captions.innerHTML = "";
-    if (lines.size === 0) {
-      captions.appendChild(empty);
-      return;
-    }
-    const keys = [...lines.keys()].sort((a, b) => a - b).slice(-60);
-    keys.forEach((k) => {
-      const item = lines.get(k);
-      const p = document.createElement("p");
-      const translated = item.translations[lang];
-      const sameAsSpeaker = item.sourceLang && lang === item.sourceLang;
-      if (sameAsSpeaker) {
-        p.textContent = item.source;
-      } else if (translated) {
-        p.textContent = translated;
-      } else {
-        p.textContent = item.source; // translation not ready yet
-        p.classList.add("pending");
+      if (l.code === lang) {
+        b.setAttribute("aria-current", "true");
+        b.insertAdjacentHTML("beforeend", '<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5l4 4 8-9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>');
       }
-      captions.appendChild(p);
+      b.addEventListener("click", () => { lang = l.code; saveJSON("et-lang", lang); closeSheet(); showLang(); redrawAll(); });
+      li.appendChild(b);
+      ul.appendChild(li);
     });
-    window.scrollTo(0, document.body.scrollHeight);
+  }
+  function openSheet() { drawLangList(); if (typeof sheet.showModal === "function") sheet.showModal(); else sheet.setAttribute("open", ""); $("sheetTitle").focus(); }
+  function closeSheet() { if (typeof sheet.close === "function") sheet.close(); else sheet.removeAttribute("open"); }
+  sheet.addEventListener("click", (e) => { if (e.target === sheet) closeSheet(); });
+  $("langBtn").addEventListener("click", openSheet);
+  function showLang() { $("langLabel").textContent = lang ? labelOf(lang) : "Choose language"; }
+
+  // ---------- Lines (saved on this phone) ----------
+  const LKEY = "et-lines-" + sessionId;
+  const lines = new Map();
+  (loadJSON(LKEY, []) || []).forEach((l) => lines.set(l.seq, l));
+  let saveTimer = null;
+  function saveLines() {
+    if (saveTimer) return;
+    saveTimer = setTimeout(() => {
+      saveTimer = null;
+      saveJSON(LKEY, [...lines.values()].sort((a, b) => a.seq - b.seq).slice(-300));
+    }, 1200);
+  }
+  const maxSeq = () => [...lines.keys()].reduce((m, k) => Math.max(m, k), 0);
+
+  function textFor(line) {
+    const active = lang || "en";
+    if (line.sourceLang && active === line.sourceLang) return { text: line.source, pending: false };
+    const t = line.translations && line.translations[active];
+    return t ? { text: t, pending: false } : { text: line.source, pending: true };
   }
 
-  renderLangs();
-  setSize(size);
+  const stream = $("stream"), empty = $("empty");
+  const els = new Map();
+  function paintLine(line) {
+    let el = els.get(line.seq);
+    const { text, pending } = textFor(line);
+    if (!el) {
+      el = document.createElement("p");
+      el.className = "line";
+      els.set(line.seq, el);
+      // keep lines in order even if a catch-up delivers older ones late
+      const next = [...els.entries()].filter(([s]) => s > line.seq).sort((a, b) => a[0] - b[0])[0];
+      if (next) stream.insertBefore(el, next[1]); else stream.appendChild(el);
+      if (empty.parentNode) empty.remove();
+    }
+    el.classList.toggle("pending", pending);
+    el.textContent = text;
+    if (pending && lang && lang !== line.sourceLang) {
+      const tag = document.createElement("span");
+      tag.className = "tag";
+      tag.textContent = "Original text. Translation coming.";
+      el.appendChild(tag);
+    }
+  }
+  function ageLines() {
+    const kids = [...stream.querySelectorAll(".line")];
+    kids.forEach((el, i) => { const age = kids.length - 1 - i; el.dataset.age = String(Math.min(age, 3)); });
+  }
+  function redrawAll() { [...lines.values()].sort((a, b) => a.seq - b.seq).forEach(paintLine); ageLines(); }
 
-  openSessionChannel(sessionId, (msg) => {
-    if (!msg || typeof msg.seq !== "number") return;
-    const prev = lines.get(msg.seq) || { translations: {} };
+  // ---------- Follow the latest line ----------
+  let following = true;
+  const nearBottom = () => document.documentElement.scrollHeight - (window.scrollY + window.innerHeight) < 220;
+  window.addEventListener("scroll", () => { following = nearBottom(); $("jump").hidden = following; }, { passive: true });
+  $("jump").addEventListener("click", () => { following = true; $("jump").hidden = true; scrollLatest(); });
+  function scrollLatest() {
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({ top: document.documentElement.scrollHeight, behavior: reduce ? "auto" : "smooth" });
+  }
+
+  function merge(msg) {
+    if (!msg || typeof msg.seq !== "number" || typeof msg.source !== "string") return;
+    const prev = lines.get(msg.seq) || { seq: msg.seq, translations: {} };
     lines.set(msg.seq, {
+      seq: msg.seq,
       source: msg.source,
       sourceLang: msg.sourceLang || prev.sourceLang,
-      translations: { ...prev.translations, ...(msg.translations || {}) }
+      translations: Object.assign({}, prev.translations, msg.translations || {})
     });
-    redraw();
-  }).then((c) => {
-    statusEl.textContent = c.mode === "live" ? "Connected. Captions appear as the speaker talks."
-                                              : "Test mode: only this browser is connected.";
-  }).catch(() => {
-    statusEl.textContent = "Could not connect. Check your internet and reload the page.";
+    paintLine(lines.get(msg.seq));
+    ageLines();
+    saveLines();
+    if (following) scrollLatest(); else $("jump").hidden = false;
+  }
+
+  // ---------- Connection ----------
+  let linkState = "connecting", speaker = { seen: false, running: false, at: 0 }, bus = null, helloAt = 0;
+
+  function askForMissed() {
+    if (!bus || linkState !== "online") return;
+    if (Date.now() - helloAt < 3000) return;
+    helloAt = Date.now();
+    bus.send("hello", { since: maxSeq() });
+  }
+
+  function updateStatus() {
+    const chip = $("chip"), banner = $("banner");
+    const offline = navigator.onLine === false;
+    const speakerHere = speaker.seen && Date.now() - speaker.at < 20000;
+    let state = "wait", text = "Connecting", note = "";
+    if (offline || linkState === "offline") {
+      state = "off"; text = offline ? "Offline" : "Reconnecting";
+      note = "No connection right now. Your saved captions stay here, and new ones appear when you're back online.";
+    } else if (linkState === "connecting") {
+      state = "wait"; text = "Connecting";
+    } else if (speakerHere && speaker.running) {
+      state = "live"; text = "Live";
+    } else if (speakerHere) {
+      state = "wait"; text = "Speaker paused";
+    } else {
+      state = "wait"; text = "Waiting for the speaker";
+    }
+    chip.dataset.state = state;
+    chip.textContent = text;
+    banner.hidden = !note;
+    banner.textContent = note;
+    if (empty.parentNode) {
+      empty.textContent = speakerHere && speaker.running
+        ? "The speaker is ready. Captions appear here as they speak."
+        : "Waiting for the speaker. Captions appear here as they speak.";
+    }
+  }
+  setInterval(updateStatus, 2000);
+  window.addEventListener("online", () => { updateStatus(); askForMissed(); });
+  window.addEventListener("offline", updateStatus);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { helloAt = 0; askForMissed(); } });
+
+  openSessionChannel(sessionId, (s) => {
+    linkState = s;
+    updateStatus();
+    if (s === "online") { helloAt = 0; setTimeout(askForMissed, 400); }
+  }).then((b) => {
+    bus = b;
+    bus.on("caption", merge);
+    bus.on("history", (p) => { if (p && Array.isArray(p.lines)) p.lines.forEach(merge); });
+    bus.on("heartbeat", (p) => { speaker = { seen: true, running: !!(p && p.running), at: Date.now() }; updateStatus(); });
+    askForMissed();
   });
 
-  redraw();
+  // ---------- Start ----------
+  showLang();
+  redrawAll();
+  updateStatus();
+  keepAwake();
+  if (!lang) openSheet();
+  if (lines.size) { following = true; setTimeout(() => window.scrollTo(0, document.documentElement.scrollHeight), 50); }
+})();
 </script>
 </body>
 </html>

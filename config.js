@@ -10,8 +10,9 @@ window.CONFIG = {
   translateUrl: "https://script.google.com/macros/s/AKfycbwKohvzzDdnJWrnyt4opWXDo1nSSiT8t04e040NUZasU--uqODEy4eDq2TUTYGDfBQ/exec",
 
   // Limits while the free translation quota is being tested.
-  // Only these language codes are translated (captions still show in the speaker's language).
-  translateNow: ["ms", "zh-CN", "vi"],
+  // Only these languages are translated, and only these appear in the participant's language list.
+  // (Captions always show in the speaker's own language.)
+  translateNow: ["en", "ms", "zh-CN", "vi"],
   // Stop translating after this many calls in one session (each sentence uses one call per language).
   maxTranslationCalls: 2000,
 
