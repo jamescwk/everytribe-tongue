@@ -3,8 +3,8 @@
 // (admin and join pages open in the same browser).
 window.CONFIG = {
   // Free Supabase project: Project Settings > API
-  supabaseUrl: "",
-  supabaseAnonKey: "",
+  supabaseUrl: "https://momkkxqxpezjvacqheyf.supabase.co",
+  supabaseAnonKey: "sb_publishable_-2pSVqUOr3bSti_COCSU-w_9E-WwDxS",
 
   // Apps Script web app URL (see apps-script/Code.gs). Empty = captions only, no translation.
   translateUrl: "",
