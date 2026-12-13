@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live Captions - Admin</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; padding: 24px; max-width: 720px; margin: auto; color: #111; }
+  h1 { font-size: 22px; margin: 0 0 16px; }
+  .lights { display: flex; gap: 16px; margin-bottom: 20px; }
+  .light { display: flex; align-items: center; gap: 6px; font-size: 15px; }
+  .dot { width: 14px; height: 14px; border-radius: 50%; background: #bbb; }
+  .dot.ok { background: #1a9b45; }
+  .dot.bad { background: #d33; }
+  .row { margin-bottom: 16px; }
+  label { display: block; font-size: 15px; margin-bottom: 4px; }
+  select { font-size: 16px; padding: 8px; width: 100%; }
+  button.big { font-size: 22px; padding: 16px 24px; width: 100%; border: 0; border-radius: 10px; background: #1a6fd1; color: #fff; cursor: pointer; }
+  button.big.stop { background: #c0392b; }
+  button.small { font-size: 15px; padding: 8px 12px; cursor: pointer; }
+  .share { border: 1px solid #ddd; border-radius: 10px; padding: 16px; margin-top: 20px; }
+  .share input { width: 100%; font-size: 15px; padding: 8px; box-sizing: border-box; }
+  .share img { display: block; margin: 12px auto 0; width: 220px; height: 220px; }
+  .feed { margin-top: 20px; font-size: 16px; line-height: 1.5; }
+  .feed p { margin: 6px 0; }
+  .err { color: #c0392b; font-size: 15px; margin-top: 12px; }
+  .note { color: #666; font-size: 14px; margin-top: 8px; }
+</style>
+</head>
+<body>
+<h1>Live Captions - Admin</h1>
+
+<div class="lights">
+  <div class="light"><span class="dot" id="dot-mic"></span> Microphone</div>
+  <div class="light"><span class="dot" id="dot-net"></span> Internet</div>
+  <div class="light"><span class="dot" id="dot-speech"></span> Speech</div>
+</div>
+
+<div class="row">
+  <label for="lang">Speaker's language</label>
+  <select id="lang"></select>
+</div>
+
+<div class="row">
+  <button class="big" id="toggle">Start</button>
+  <div class="err" id="error"></div>
+</div>
+
+<div class="share">
+  <label>Share this link with participants (WhatsApp)</label>
+  <input id="link" readonly>
+  <button class="small" id="copy" style="margin-top:8px">Copy link</button>
+  <img id="qr" alt="QR code for the link">
+  <div class="note" id="mode"></div>
+</div>
+
+<div class="feed" id="feed"></div>
+
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+  const sessionId = sessionStorage.getItem("sessionId") || newSessionId();
+  sessionStorage.setItem("sessionId", sessionId);
+
+  const joinUrl = new URL("join.html?s=" + sessionId, location.href).href;
+  document.getElementById("link").value = joinUrl;
+  document.getElementById("qr").src =
+    "https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=" + encodeURIComponent(joinUrl);
+
+  const langSel = document.getElementById("lang");
+  window.CONFIG.speakerLanguages.forEach((l) => {
+    const o = document.createElement("option");
+    o.value = l.code;
+    o.textContent = l.label;
+    langSel.appendChild(o);
+  });
+
+  const setDot = (id, state) => {
+    const el = document.getElementById(id);
+    el.className = "dot" + (state === "ok" ? " ok" : state === "bad" ? " bad" : "");
+  };
+  const showError = (msg) => (document.getElementById("error").textContent = msg || "");
+
+  // Internet light
+  const updateNet = () => setDot("dot-net", navigator.onLine ? "ok" : "bad");
+  window.addEventListener("online", updateNet);
+  window.addEventListener("offline", updateNet);
+  updateNet();
+
+  // Pick the speech recogniser
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRec) {
+    showError("This computer's browser can't do speech recognition. Please open this page in Google Chrome.");
+  }
+
+  let channel = null;
+  let recognizer = null;
+  let running = false;
+  let seq = 0;
+  const feed = document.getElementById("feed");
+
+  // Show the mode so the developer knows if this is a real session
+  openSessionChannel(sessionId, () => {}).then((c) => {
+    channel = c;
+    document.getElementById("mode").textContent =
+      c.mode === "live" ? "Live: participants on other phones will see captions."
+                        : "Test mode: only this browser can see captions. Add Supabase settings in config.js for live.";
+  }).catch(() => {
+    document.getElementById("mode").textContent = "Could not connect to the live service. Check config.js.";
+  });
+
+  async function checkMic() {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach((t) => t.stop());
+      setDot("dot-mic", "ok");
+      return true;
+    } catch (e) {
+      setDot("dot-mic", "bad");
+      showError("Microphone not allowed. Click the lock icon in the address bar and allow the microphone.");
+      return false;
+    }
+  }
+
+  function addLine(text) {
+    const p = document.createElement("p");
+    p.textContent = text;
+    feed.prepend(p);
+  }
+
+  async function publish(text) {
+    if (!text) return;
+    seq += 1;
+    const id = seq;
+    const base = { seq: id, source: text, translations: {} };
+    channel && channel.send(base);
+    addLine(text);
+
+    const targets = window.CONFIG.targetLanguages.filter((l) => l.code !== "en");
+    const results = await Promise.all(targets.map(async (l) => [l.code, await translateText(text, l.code)]));
+    const translations = {};
+    results.forEach(([code, t]) => { if (t) translations[code] = t; });
+    channel && channel.send({ seq: id, source: text, translations });
+  }
+
+  function buildRecognizer() {
+    const r = new SpeechRec();
+    r.continuous = true;
+    r.interimResults = false;
+    r.lang = langSel.value;
+    r.onstart = () => setDot("dot-speech", "ok");
+    r.onresult = (event) => {
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        if (event.results[i].isFinal) publish(event.results[i][0].transcript.trim());
+      }
+    };
+    r.onerror = (e) => {
+      if (e.error === "no-speech" || e.error === "aborted") return; // normal pauses
+      setDot("dot-speech", "bad");
+      if (e.error === "not-allowed") showError("Microphone blocked for this page.");
+      else if (e.error === "network") showError("Speech service unreachable. Check the internet connection.");
+      else showError("Speech problem: " + e.error);
+    };
+    r.onend = () => {
+      // Chrome stops after silence; restart while the session is running.
+      if (running) setTimeout(() => { try { r.start(); } catch (e) {} }, 300);
+      else setDot("dot-speech", "");
+    };
+    return r;
+  }
+
+  document.getElementById("toggle").addEventListener("click", async () => {
+    const btn = document.getElementById("toggle");
+    if (!running) {
+      showError("");
+      if (!SpeechRec) return;
+      if (!(await checkMic())) return;
+      recognizer = buildRecognizer();
+      running = true;
+      recognizer.start();
+      btn.textContent = "Stop";
+      btn.classList.add("stop");
+    } else {
+      running = false;
+      recognizer && recognizer.stop();
+      setDot("dot-speech", "");
+      btn.textContent = "Start";
+      btn.classList.remove("stop");
+    }
+  });
+
+  document.getElementById("copy").addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(joinUrl); document.getElementById("copy").textContent = "Copied"; }
+    catch (e) { showError("Could not copy. Select the link and copy it manually."); }
+  });
+</script>
+</body>
+</html>

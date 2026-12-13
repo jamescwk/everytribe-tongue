@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live Captions</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; color: #111; background: #fff; }
+  .top { position: sticky; top: 0; background: #fff; padding-bottom: 10px; border-bottom: 1px solid #eee; }
+  .langs { display: flex; flex-wrap: wrap; gap: 8px; }
+  .langs button { font-size: 16px; padding: 10px 14px; border: 1px solid #bbb; border-radius: 8px; background: #fff; cursor: pointer; }
+  .langs button.on { background: #1a6fd1; color: #fff; border-color: #1a6fd1; }
+  .sizes { margin-top: 8px; }
+  .sizes button { font-size: 16px; padding: 6px 12px; cursor: pointer; }
+  .status { font-size: 14px; color: #666; margin-top: 8px; }
+  #captions { font-size: 26px; line-height: 1.5; margin-top: 12px; }
+  #captions p { margin: 0 0 14px; }
+  #captions p.pending { color: #888; font-size: 0.8em; }
+  .msg { font-size: 18px; padding: 24px 0; }
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="langs" id="langs"></div>
+  <div class="sizes">
+    <button id="smaller">A-</button>
+    <button id="bigger">A+</button>
+  </div>
+  <div class="status" id="status"></div>
+</div>
+<div id="captions"><p class="msg" id="empty">Waiting for the speaker...</p></div>
+
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+  const params = new URLSearchParams(location.search);
+  const sessionId = (params.get("s") || "").toUpperCase();
+  const statusEl = document.getElementById("status");
+  const captions = document.getElementById("captions");
+  const empty = document.getElementById("empty");
+
+  if (!sessionId) {
+    empty.textContent = "This link is incomplete. Please ask the admin for the link again.";
+    throw new Error("no session");
+  }
+
+  // Language choice, remembered on this phone
+  let lang = localStorage.getItem("lang") || window.CONFIG.targetLanguages[0].code;
+  const langsEl = document.getElementById("langs");
+  function renderLangs() {
+    langsEl.innerHTML = "";
+    window.CONFIG.targetLanguages.forEach((l) => {
+      const b = document.createElement("button");
+      b.textContent = l.label;
+      if (l.code === lang) b.classList.add("on");
+      b.addEventListener("click", () => {
+        lang = l.code;
+        localStorage.setItem("lang", lang);
+        renderLangs();
+        redraw();
+      });
+      langsEl.appendChild(b);
+    });
+  }
+
+  // Font size, remembered on this phone
+  let size = Number(localStorage.getItem("size") || 26);
+  const setSize = (n) => {
+    size = Math.min(44, Math.max(18, n));
+    captions.style.fontSize = size + "px";
+    localStorage.setItem("size", size);
+  };
+  document.getElementById("bigger").addEventListener("click", () => setSize(size + 4));
+  document.getElementById("smaller").addEventListener("click", () => setSize(size - 4));
+  setSize(size);
+
+  // Lines received so far, keyed by sequence number
+  const lines = new Map();
+  function redraw() {
+    captions.innerHTML = "";
+    if (lines.size === 0) {
+      captions.appendChild(empty);
+      return;
+    }
+    const keys = [...lines.keys()].sort((a, b) => a - b).slice(-60);
+    keys.forEach((k) => {
+      const item = lines.get(k);
+      const p = document.createElement("p");
+      const translated = item.translations[lang];
+      if (lang === "en" || !lang) {
+        p.textContent = item.source;
+      } else if (translated) {
+        p.textContent = translated;
+      } else {
+        p.textContent = item.source;
+        p.classList.add("pending");
+      }
+      captions.appendChild(p);
+    });
+    window.scrollTo(0, document.body.scrollHeight);
+  }
+
+  renderLangs();
+  setSize(size);
+
+  openSessionChannel(sessionId, (msg) => {
+    if (!msg || typeof msg.seq !== "number") return;
+    const prev = lines.get(msg.seq) || { translations: {} };
+    lines.set(msg.seq, {
+      source: msg.source,
+      translations: { ...prev.translations, ...(msg.translations || {}) }
+    });
+    redraw();
+  }).then((c) => {
+    statusEl.textContent = c.mode === "live" ? "Connected. Captions appear as the speaker talks."
+                                              : "Test mode: only this browser is connected.";
+  }).catch(() => {
+    statusEl.textContent = "Could not connect. Check your internet and reload the page.";
+  });
+
+  redraw();
+</script>
+</body>
+</html>
