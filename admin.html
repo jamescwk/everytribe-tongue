@@ -100,6 +100,7 @@
   let recognizer = null;
   let running = false;
   let seq = 0;
+  let translateCalls = 0; // counts translation requests this session
   const feed = document.getElementById("feed");
 
   // Show the mode so the developer knows if this is a real session
@@ -139,8 +140,17 @@
     channel && channel.send({ seq: id, source: text, sourceLang: source, translations: {} });
     addLine(text);
 
-    // Translate only into languages other than the speaker's own.
-    const targets = window.CONFIG.languages.filter((l) => l.code !== source);
+    // Translate only into the limited set of languages, never into the speaker's own.
+    const limited = window.CONFIG.translateNow || [];
+    let targets = window.CONFIG.languages.filter(
+      (l) => l.code !== source && limited.includes(l.code)
+    );
+    if (translateCalls + targets.length > window.CONFIG.maxTranslationCalls) {
+      targets = [];
+      showError("Translation limit reached for this session. Captions continue in the speaker's language.");
+    } else {
+      translateCalls += targets.length;
+    }
     const results = await Promise.all(
       targets.map(async (l) => [l.code, await translateText(text, l.code, source)])
     );

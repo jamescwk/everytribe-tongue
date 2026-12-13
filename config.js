@@ -9,6 +9,12 @@ window.CONFIG = {
   // Apps Script web app URL (see apps-script/Code.gs). Empty = captions only, no translation.
   translateUrl: "https://script.google.com/macros/s/AKfycbwKohvzzDdnJWrnyt4opWXDo1nSSiT8t04e040NUZasU--uqODEy4eDq2TUTYGDfBQ/exec",
 
+  // Limits while the free translation quota is being tested.
+  // Only these language codes are translated (captions still show in the speaker's language).
+  translateNow: ["ms", "zh-CN", "vi"],
+  // Stop translating after this many calls in one session (each sentence uses one call per language).
+  maxTranslationCalls: 2000,
+
   // Languages participants can read. "code" is the translation target; "speech" is the
   // speaker-side recognition code used when that language is spoken.
   // Codes are unverified against the translation service. Check each one before the venue goes live.
