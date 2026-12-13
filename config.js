@@ -7,7 +7,7 @@ window.CONFIG = {
   supabaseAnonKey: "sb_publishable_-2pSVqUOr3bSti_COCSU-w_9E-WwDxS",
 
   // Apps Script web app URL (see apps-script/Code.gs). Empty = captions only, no translation.
-  translateUrl: "",
+  translateUrl: "https://script.google.com/macros/s/AKfycbwKohvzzDdnJWrnyt4opWXDo1nSSiT8t04e040NUZasU--uqODEy4eDq2TUTYGDfBQ/exec",
 
   // Languages participants can read. "code" is the translation target; "speech" is the
   // speaker-side recognition code used when that language is spoken.
@@ -15,6 +15,7 @@ window.CONFIG = {
   languages: [
     { code: "en",    label: "English",              speech: "en-US" },
     { code: "ms",    label: "Bahasa Melayu",        speech: "ms-MY" },
+    { code: "vi",    label: "Tiếng Việt (Vietnamese)", speech: "vi-VN" },
     { code: "zh-CN", label: "中文 (普通话 Mandarin)", speech: "zh-CN" },
     { code: "zh-TW", label: "中文 (粵語 Cantonese, 繁體)", speech: "zh-HK" },
     { code: "kk",    label: "Қазақша (Kazakh)",     speech: "kk-KZ" },
