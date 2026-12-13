@@ -13,7 +13,7 @@ No accounts, no app install for participants.
 2. Press Start and speak. The text appears on the admin page.
 3. Open the share link in a second tab in the same browser to see captions there.
 
-Speech recognition needs Chrome (or another Chromium-based browser) and an internet connection. Pages must be opened from a secure address (https) or `localhost`.
+**The admin page works only in Google Chrome on a laptop or desktop** (speech recognition isn't supported in Firefox or on most phone browsers). It also needs an internet connection. Participants can use any phone browser. Pages must be opened from a secure address (https) or `localhost`.
 
 ## Going live for participants (developer setup, one time)
 
