@@ -20,6 +20,15 @@
   <input class="link-box" id="pageUrl" readonly>
 </div>
 
+<section class="block gate" id="gate" hidden>
+  <h1>Enter the admin PIN</h1>
+  <p>This page is for the person running the meeting. Ask the organiser if you don't have the PIN.</p>
+  <label for="pin" class="small-note">PIN</label>
+  <input id="pin" class="link-box" type="password" inputmode="numeric" autocomplete="off" maxlength="12">
+  <div class="row"><button class="btn primary" id="pinGo" type="button">Unlock</button></div>
+  <p class="small-note" id="pinMsg" role="status"></p>
+</section>
+
 <main class="admin" id="app">
   <section class="stage" aria-labelledby="stateTitle">
     <h1 class="state-title" id="stateTitle">Ready to start</h1>
@@ -82,10 +91,10 @@
 <script src="vendor/qrcode.js"></script>
 <script src="common.js"></script>
 <script>
-(function () {
+function bootAdmin() {
   const cfg = window.CONFIG;
   const $ = (id) => document.getElementById(id);
-  const VERSION = "2026-12-13b";
+  const VERSION = "2026-12-14a";
   registerWorker();
 
   // Short diary of what happened, used by "Report a problem". Never contains caption text.
@@ -572,6 +581,39 @@
   updateMicText();
   updateUI();
   startBus();
+}
+
+// ---------- PIN gate ----------
+(function () {
+  const cfg = window.CONFIG;
+  const want = cfg.adminPinHash || "";
+  const KEY = "et-admin-ok";
+  const remembered = () => { try { return localStorage.getItem(KEY) === want; } catch (e) { return false; } };
+  if (!want || remembered()) { bootAdmin(); return; }
+
+  const gate = document.getElementById("gate");
+  const input = document.getElementById("pin");
+  const msg = document.getElementById("pinMsg");
+  const go = document.getElementById("pinGo");
+  document.getElementById("app").hidden = true;
+  gate.hidden = false;
+  input.focus();
+  let fails = 0, lockedUntil = 0;
+  function tryPin() {
+    const now = Date.now();
+    if (now < lockedUntil) { msg.textContent = "Too many tries. Wait " + Math.ceil((lockedUntil - now) / 1000) + " seconds."; return; }
+    if (pinHash(input.value) === want) {
+      try { localStorage.setItem(KEY, want); } catch (e) { /* private mode: asks again next time */ }
+      gate.hidden = true; document.getElementById("app").hidden = false;
+      bootAdmin();
+      return;
+    }
+    fails++; input.value = ""; input.focus();
+    if (fails >= 5) { fails = 0; lockedUntil = Date.now() + 30000; msg.textContent = "Too many tries. Wait 30 seconds."; }
+    else msg.textContent = "That PIN is not right. Try again.";
+  }
+  go.addEventListener("click", tryPin);
+  input.addEventListener("keydown", (e) => { if (e.key === "Enter") tryPin(); });
 })();
 </script>
 </body>

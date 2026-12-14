@@ -231,3 +231,7 @@ body.landing { background: var(--night); color: var(--mist); min-height: 100vh; 
   .lt-table td { border: 0; padding: 6px 4px; }
   .lt-table td[data-label]::before { content: attr(data-label); display: block; font-size: 13px; color: var(--ink-dim); }
 }
+
+/* PIN gate */
+.gate { max-width: 420px; margin: 56px auto; }
+.gate .link-box { width: 100%; margin: 6px 0 14px; font-size: 22px; letter-spacing: .25em; text-align: center; }

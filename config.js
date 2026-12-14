@@ -22,6 +22,10 @@ window.CONFIG = {
   // How often the admin page tells phones "the speaker is here", in seconds.
   heartbeatSeconds: 15,
 
+  // Admin PIN, stored as a fingerprint (hash), not the PIN itself. Empty means no PIN is asked.
+  // To change it: open setpin.html on the site, type the new PIN, and paste the line it shows here.
+  adminPinHash: "3a07858d13322ab6e3476bf64e6536f22b7317b9cbfd896b1f5a36bfb5357b9e",
+
   // WhatsApp number that "Report a problem" sends to, digits only with country code (for example 60123456789).
   // Leave empty and the admin chooses a contact in WhatsApp.
   supportWhatsApp: "60166263909",

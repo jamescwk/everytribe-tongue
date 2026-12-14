@@ -35,6 +35,12 @@ No accounts, no app install for participants.
 - **Report a problem** (admin page) copies a short report (browser, connection, microphone, translation status, recent events; no captions) and opens WhatsApp. Set `supportWhatsApp` in `config.js` to your number, digits only with country code.
 - The admin page shows a reminder to plug in and test the microphone until sound has been heard.
 
+## Admin PIN
+
+The admin page asks for a PIN once per computer and then remembers it. The PIN is stored in `config.js` only as a fingerprint (`adminPinHash`). To change it, open `setpin.html` on the site, type the new PIN, and paste the line it shows into `config.js`. Changing it signs everyone out. Set `adminPinHash: ""` to turn the PIN off.
+
+This is a lock on the door, not a vault: the site is static, so someone with technical skill can bypass the page. It stops casual visitors and accidental use. It does not make session codes secret.
+
 ## Language test page
 
 Open `langtest.html` on the deployed site. It sends one English sample through the live translation service for every language, translates it back to English, can test Chrome speech recognition per language, and lets a native reader mark each language "Looks right" or "Needs fixing". Run it before switching a language on in `translateNow`.

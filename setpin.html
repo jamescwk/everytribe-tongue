@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Set admin PIN · Every Tribe &amp; Tongue</title><link rel="stylesheet" href="app.css"></head>
+<body class="adm">
+<header class="bar"><span class="wordmark">Every Tribe &amp; Tongue</span><span class="bar-note">Set the admin PIN · for the person setting this up</span></header>
+<section class="block">
+  <h1>Set the admin PIN</h1>
+  <p>Type a new PIN (6 or more digits is better). The page shows one line to paste into <code>config.js</code>, replacing the old <code>adminPinHash</code> line. The PIN itself is never stored.</p>
+  <input id="pin" class="link-box" type="text" inputmode="numeric" autocomplete="off" placeholder="New PIN">
+  <div class="row"><button class="btn primary" id="make" type="button">Make the line</button></div>
+  <textarea id="out" class="link-box" rows="3" readonly></textarea>
+</section>
+<script src="common.js"></script>
+<script>
+document.getElementById("make").addEventListener("click", function () {
+  var p = document.getElementById("pin").value.trim();
+  document.getElementById("out").value = p.length < 4 ? "Use at least 4 characters." : '  adminPinHash: "' + pinHash(p) + '",';
+});
+</script></body></html>
