@@ -217,11 +217,18 @@
   window.addEventListener("offline", updateStatus);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { helloAt = 0; askForMissed(); } });
 
+  // Public key from the link (after the # sign). With it, captions not signed by the admin are ignored.
+  const KKEY = "et-key-" + sessionId;
+  let pubKey = new URLSearchParams(location.hash.replace(/^#/, "")).get("k") || "";
+  if (pubKey) { try { localStorage.setItem(KKEY, pubKey); } catch (e) { /* ignore */ } }
+  else { try { pubKey = localStorage.getItem(KKEY) || ""; } catch (e) { pubKey = ""; } }
+  const auth = pubKey && cryptoOk() ? importVerifier(pubKey).then((v) => ({ verifier: v })).catch(() => undefined) : undefined;
+
   openSessionChannel(sessionId, (s) => {
     linkState = s;
     updateStatus();
     if (s === "online") { helloAt = 0; setTimeout(askForMissed, 400); }
-  }).then((b) => {
+  }, auth).then((b) => {
     bus = b;
     bus.on("caption", merge);
     bus.on("history", (p) => { if (p && Array.isArray(p.lines)) p.lines.forEach(merge); });

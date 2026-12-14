@@ -97,7 +97,7 @@
     r.text.textContent = "Translating…"; r.back.textContent = ""; r.tag.hidden = true;
     const started = Date.now();
     let out = "", err = "";
-    try { out = await translateOnce(sample, l.code, "en", 12000); callsUsed++; } catch (e) { err = e && e.name === "AbortError" ? "timed out" : "request failed"; }
+    try { out = await translateOnce(sample, l.code, "en", 12000); callsUsed++; } catch (e) { err = e && e.name === "AbortError" ? "timed out" : e && e.message === "unauthorized" ? "no translation key on this computer" : e && e.message === "limit" ? "daily limit reached" : "request failed"; }
     const ms = Date.now() - started;
     const res = { code: l.code, label: l.label, ms, text: out, back: "", status: "" };
     if (err) { res.status = "failed: " + err; setTag(l.code, "bad", "Failed (" + err + ")"); r.text.textContent = "No answer."; }

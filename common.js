@@ -15,7 +15,11 @@ function removeKey(key) {
 function newSessionId() {
   const chars = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // no 0/O or 1/I/L
   let id = "";
-  for (let i = 0; i < 6; i++) id += chars[Math.floor(Math.random() * chars.length)];
+  // 10 characters. Uses the browser's secure random numbers where available.
+  const rnd = new Uint32Array(10);
+  if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(rnd);
+  else for (let i = 0; i < 10; i++) rnd[i] = Math.floor(Math.random() * 4294967296);
+  for (let i = 0; i < 10; i++) id += chars[rnd[i] % chars.length];
   return id;
 }
 
@@ -26,23 +30,78 @@ function registerWorker() {
   }
 }
 
+// ---------- Signed captions ----------
+// The admin signs every caption with a private key that never leaves the admin laptop.
+// The public half travels inside the participant link (after the # sign), so phones can check
+// that a caption really came from the admin. Someone who only has the link cannot forge one.
+const SIGNED_EVENTS = ["caption", "history", "heartbeat"];
+const cryptoOk = () => !!(window.crypto && crypto.subtle);
+const b64u = {
+  enc(buf) {
+    let s = ""; new Uint8Array(buf).forEach((b) => { s += String.fromCharCode(b); });
+    return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  },
+  dec(str) {
+    str = str.replace(/-/g, "+").replace(/_/g, "/");
+    while (str.length % 4) str += "=";
+    const s = atob(str), a = new Uint8Array(s.length);
+    for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
+    return a;
+  }
+};
+const ECDSA = { name: "ECDSA", namedCurve: "P-256" };
+async function makeSessionKeys() {
+  const kp = await crypto.subtle.generateKey(ECDSA, true, ["sign", "verify"]);
+  return { pub: b64u.enc(await crypto.subtle.exportKey("raw", kp.publicKey)), priv: await crypto.subtle.exportKey("jwk", kp.privateKey) };
+}
+const importSigner = (jwk) => crypto.subtle.importKey("jwk", jwk, ECDSA, false, ["sign"]);
+const importVerifier = (pub) => crypto.subtle.importKey("raw", b64u.dec(pub), ECDSA, false, ["verify"]);
+const signedText = (sessionId, event, d) => new TextEncoder().encode(sessionId + "|" + event + "|" + d);
+
 const BUS_EVENTS = ["caption", "history", "hello", "heartbeat"];
 
 // Opens the live channel for one session.
+//   auth (optional, may be a promise): { signer } on the admin side signs captions;
+//   { verifier } on the phone side drops any caption that is not signed by the admin.
 //   bus.on(event, fn)         listen for "caption", "history", "hello", "heartbeat"
 //   bus.send(event, payload)  resolves true if delivered, false if not (caller should retry)
 //   onStatus("connecting" | "online" | "offline") is called whenever the link changes.
 // With Supabase settings in config.js, messages reach every phone and the link
 // rebuilds itself if it drops. Without them, messages stay in this browser (for testing).
-async function openSessionChannel(sessionId, onStatus) {
+async function openSessionChannel(sessionId, onStatus, authIn) {
   const cfg = window.CONFIG;
+  let auth;
+  try { auth = await authIn; } catch (e) { auth = undefined; }
   const listeners = {};
   const emit = (event, payload) => (listeners[event] || []).forEach((fn) => {
     try { fn(payload); } catch (e) { console.error(e); }
   });
+  // Outgoing: the admin signs captions. Incoming: phones check the signature.
+  async function wrapOut(event, payload) {
+    if (!(auth && auth.signer && SIGNED_EVENTS.includes(event))) return payload;
+    const d = JSON.stringify(payload);
+    const sig = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, auth.signer, signedText(sessionId, event, d));
+    return { d, s: b64u.enc(sig) };
+  }
+  async function unwrapIn(event, raw) {
+    if (!SIGNED_EVENTS.includes(event)) return { ok: true, payload: raw };
+    const signed = raw && typeof raw.d === "string" && typeof raw.s === "string";
+    if (!signed) return auth && auth.verifier ? { ok: false } : { ok: true, payload: raw };
+    if (auth && auth.verifier) {
+      let good = false;
+      try { good = await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, auth.verifier, b64u.dec(raw.s), signedText(sessionId, event, raw.d)); } catch (e) { good = false; }
+      if (!good) return { ok: false };
+    }
+    try { return { ok: true, payload: JSON.parse(raw.d) }; } catch (e) { return { ok: false }; }
+  }
+  const receive = (event, raw) => {
+    unwrapIn(event, raw).then((r) => { if (r.ok) emit(event, r.payload); else bus.rejected++; });
+  };
   const report = (s) => { try { if (onStatus) onStatus(s); } catch (e) { console.error(e); } };
   const bus = {
     mode: "local",
+    rejected: 0,   // messages dropped because the signature was missing or wrong
+    verified: !!(auth && auth.verifier),
     on(event, fn) { (listeners[event] = listeners[event] || []).push(fn); return bus; },
     send: async () => false
   };
@@ -64,7 +123,7 @@ async function openSessionChannel(sessionId, onStatus) {
         }
         client = createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
         channel = client.channel("session-" + sessionId);
-        BUS_EVENTS.forEach((ev) => channel.on("broadcast", { event: ev }, ({ payload }) => emit(ev, payload)));
+        BUS_EVENTS.forEach((ev) => channel.on("broadcast", { event: ev }, ({ payload }) => receive(ev, payload)));
         channel.subscribe((st) => {
           if (st === "SUBSCRIBED") setState("online");
           else if (st === "CHANNEL_ERROR" || st === "TIMED_OUT" || st === "CLOSED") setState("offline");
@@ -81,7 +140,7 @@ async function openSessionChannel(sessionId, onStatus) {
     bus.send = async (event, payload) => {
       if (state !== "online" || !channel) return false;
       try {
-        const res = await channel.send({ type: "broadcast", event, payload });
+        const res = await channel.send({ type: "broadcast", event, payload: await wrapOut(event, payload) });
         return res === "ok";
       } catch (e) {
         return false;
@@ -104,12 +163,18 @@ async function openSessionChannel(sessionId, onStatus) {
     connect();
   } else {
     const bc = new BroadcastChannel("everytribe-" + sessionId);
-    bc.onmessage = (e) => { const m = e.data || {}; if (m.event) emit(m.event, m.payload); };
-    bus.send = async (event, payload) => { bc.postMessage({ event, payload }); return true; };
+    bc.onmessage = (e) => { const m = e.data || {}; if (m.event) receive(m.event, m.payload); };
+    bus.send = async (event, payload) => { try { bc.postMessage({ event, payload: await wrapOut(event, payload) }); return true; } catch (e) { return false; } };
     report("online");
   }
   return bus;
 }
+
+// The translation service asks for a key. The admin gets it once from a setup link and the
+// browser keeps it. "translateIssue" says why the last request was refused ("unauthorized" or "limit").
+const TRANSLATE_KEY = "et-translate-key";
+function translateKey() { try { return localStorage.getItem(TRANSLATE_KEY) || ""; } catch (e) { return ""; } }
+let translateIssue = "";
 
 // One translation request with a time limit.
 async function translateOnce(text, target, source, timeoutMs) {
@@ -120,11 +185,14 @@ async function translateOnce(text, target, source, timeoutMs) {
       window.CONFIG.translateUrl +
         "?text=" + encodeURIComponent(text) +
         "&source=" + encodeURIComponent(source) +
-        "&target=" + encodeURIComponent(target),
+        "&target=" + encodeURIComponent(target) +
+        (translateKey() ? "&key=" + encodeURIComponent(translateKey()) : ""),
       { signal: ctrl.signal }
     );
     if (!res.ok) throw new Error("http " + res.status);
     const data = await res.json();
+    if (data && data.error) { translateIssue = String(data.error); throw new Error(translateIssue); }
+    translateIssue = "";
     return data && typeof data.translation === "string" ? data.translation : "";
   } finally {
     clearTimeout(timer);
@@ -139,7 +207,8 @@ async function translateText(text, target, source) {
     try {
       const out = await translateOnce(text, target, source, 9000);
       if (out) return out;
-    } catch (e) { /* try again */ }
+    } catch (e) { /* try again, unless the service refused us */ }
+    if (translateIssue === "unauthorized" || translateIssue === "limit") return "";
     await sleep(600 * (attempt + 1));
   }
   return "";

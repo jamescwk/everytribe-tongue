@@ -91,10 +91,10 @@
 <script src="vendor/qrcode.js"></script>
 <script src="common.js"></script>
 <script>
-function bootAdmin() {
+async function bootAdmin() {
   const cfg = window.CONFIG;
   const $ = (id) => document.getElementById(id);
-  const VERSION = "2026-12-14a";
+  const VERSION = "2026-12-14b";
   registerWorker();
 
   // Short diary of what happened, used by "Report a problem". Never contains caption text.
@@ -125,6 +125,18 @@ function bootAdmin() {
     return fresh;
   }
   const session = loadSession();
+  // Each session gets its own signing key. Phones get the public half inside the link.
+  let signer = null;
+  if (cryptoOk()) {
+    try {
+      if (!session.pub || !session.priv) {
+        const k = await makeSessionKeys();
+        session.pub = k.pub; session.priv = k.priv;
+        saveJSON("et-session", session);
+      }
+      signer = await importSigner(session.priv);
+    } catch (e) { signer = null; }
+  }
   const sessionId = session.id;
   const touch = () => { session.lastActive = Date.now(); saveJSON("et-session", session); };
 
@@ -135,7 +147,7 @@ function bootAdmin() {
   const persist = () => { saveJSON(HKEY, history.slice(-600)); saveJSON(CKEY, calls); touch(); };
 
   // ---------- Invite panel ----------
-  const joinUrl = new URL("join.html?s=" + sessionId, location.href).href;
+  const joinUrl = new URL("join.html?s=" + sessionId + (signer && session.pub ? "#k=" + session.pub : ""), location.href).href;
   $("link").value = joinUrl;
   $("wa").href = "https://wa.me/?text=" + encodeURIComponent("Live captions in your language: " + joinUrl);
   (function drawQr() {
@@ -183,7 +195,7 @@ function bootAdmin() {
   // ---------- Live channel ----------
   let bus = null;
   function startBus() {
-    openSessionChannel(sessionId, (st) => { linkState = st; log("link " + st); if (st === "online") flush(); updateUI(); }).then((b) => {
+    openSessionChannel(sessionId, (st) => { linkState = st; log("link " + st); if (st === "online") flush(); updateUI(); }, signer ? { signer } : undefined).then((b) => {
       bus = b;
       bus.on("hello", onHello);
       $("mode").textContent = b.mode === "live"
@@ -465,8 +477,8 @@ function bootAdmin() {
       bus && bus.mode === "local" ? "warn" : linkState === "online" ? "ok" : linkState === "connecting" ? "warn" : "bad",
       bus && bus.mode === "local" ? "Test mode" : linkState === "online" ? "Live" : "Reconnecting");
     setCheck("tr",
-      !translationOn() ? "idle" : capReached() ? "bad" : (missing || Date.now() < pauseTranslateUntil) ? "warn" : "ok",
-      !translationOn() ? "Off" : capReached() ? "Limit reached" : (missing || Date.now() < pauseTranslateUntil) ? "Delayed" : "Working");
+      !translationOn() ? "idle" : (capReached() || translateIssue) ? "bad" : (missing || Date.now() < pauseTranslateUntil) ? "warn" : "ok",
+      !translationOn() ? "Off" : translateIssue === "unauthorized" ? "Setup needed" : translateIssue === "limit" ? "Daily limit" : capReached() ? "Limit reached" : (missing || Date.now() < pauseTranslateUntil) ? "Delayed" : "Working");
 
     let title = "Ready to start", text = "Choose the language the speaker uses, then press Start.";
     if (mic === "blocked") {
@@ -490,6 +502,12 @@ function bootAdmin() {
     } else if (speechError) {
       title = "Listening, with a problem";
       text = "The speech service reported: " + speechError + ". It will keep trying.";
+    } else if (translateIssue === "unauthorized") {
+      title = "Listening, translation is off";
+      text = "This computer doesn't have the translation key. Open the setup link you were sent once, then press Start again. Participants see the original text for now.";
+    } else if (translateIssue === "limit") {
+      title = "Listening";
+      text = "Today's free translation limit is used up. Participants see the original text. It resets tomorrow.";
     } else if (capReached()) {
       title = "Listening";
       text = "Translation limit reached for this session. Participants now see the original text.";
@@ -586,6 +604,13 @@ function bootAdmin() {
 // ---------- PIN gate ----------
 (function () {
   const cfg = window.CONFIG;
+  // Setup link: admin.html#tk=KEY saves the translation key on this computer, then hides it from the address bar.
+  const tk = new URLSearchParams(location.hash.replace(/^#/, "")).get("tk");
+  if (tk) {
+    try { localStorage.setItem(TRANSLATE_KEY, tk); } catch (e) { /* private mode */ }
+    window.history.replaceState(null, "", location.pathname + location.search);
+    setTimeout(() => alert("Translation key saved on this computer."), 300);
+  }
   const want = cfg.adminPinHash || "";
   const KEY = "et-admin-ok";
   const remembered = () => { try { return localStorage.getItem(KEY) === want; } catch (e) { return false; } };

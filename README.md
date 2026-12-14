@@ -41,6 +41,22 @@ The admin page asks for a PIN once per computer and then remembers it. The PIN i
 
 This is a lock on the door, not a vault: the site is static, so someone with technical skill can bypass the page. It stops casual visitors and accidental use. It does not make session codes secret.
 
+## Fake-caption protection
+
+- **Signed captions.** Each session makes a signing key on the admin laptop. Every caption is signed, and the participant link carries only the public half (after the `#` sign, so it is never sent to a server). Phones ignore any caption that is not signed by the admin, so someone who only has the link cannot post fake captions. Old links without the `#k=` part still work but are not protected.
+- **Session codes are 10 characters** (they were 6).
+- **Weak spots.** If an app strips the `#...` part of a shared link, that phone falls back to unprotected mode. Anyone can still flood the channel with junk (phones ignore it, but it uses their battery). This needs a secure (https) page.
+
+## Translation key and daily cap
+
+The Apps Script refuses requests without a key, and stops after `DAILY_CAP` calls a day (default 4000, a guess to verify).
+
+1. Open `setpin.html` on the site and press **Make a key**.
+2. Paste the `var KEY = "...";` line into the Apps Script (replacing `var KEY = "";`), then Deploy > Manage deployments > pencil > New version > Deploy. Use the same deployment so the URL stays the same.
+3. Send the setup link to the admin. He opens it once in Chrome on his laptop. The key is saved there and removed from the address bar. Do the same on any computer you run `langtest.html` from.
+
+The key is not in this repository. It is visible to anyone using a computer that has it, so treat the setup link as private. If it leaks, make a new key and repeat the steps.
+
 ## Language test page
 
 Open `langtest.html` on the deployed site. It sends one English sample through the live translation service for every language, translates it back to English, can test Chrome speech recognition per language, and lets a native reader mark each language "Looks right" or "Needs fixing". Run it before switching a language on in `translateNow`.
