@@ -24,7 +24,7 @@ window.CONFIG = {
 
   // WhatsApp number that "Report a problem" sends to, digits only with country code (for example 60123456789).
   // Leave empty and the admin chooses a contact in WhatsApp.
-  supportWhatsApp: "",
+  supportWhatsApp: "60166263909",
 
   // Languages participants can read. "code" is the translation target; "speech" is the
   // speaker-side recognition code used when that language is spoken.

@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Language test · Every Tribe &amp; Tongue</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body class="adm">
+
+<header class="bar">
+  <span class="wordmark">Every Tribe &amp; Tongue</span>
+  <span class="bar-note">Language test · for the person setting this up</span>
+</header>
+
+<main class="lt">
+  <section class="lt-card">
+    <h1>Test every language</h1>
+    <p>Sends one English sample through the live translation service for each language, then translates the result back to English so you can judge languages you can't read. A native reader can mark each one. Use Google Chrome for the speaking test.</p>
+
+    <label for="sample" style="font-weight:600;font-size:15px">English sample (up to 900 characters)</label>
+    <textarea id="sample" maxlength="900">Good morning everyone, welcome to our service. Today we will read from the book of Ruth. Please open your Bibles, and let us pray together.</textarea>
+
+    <div class="lt-controls">
+      <button class="btn primary" id="run" type="button">Run test</button>
+      <label><input type="checkbox" id="back" checked> Also translate back to English (uses twice as many calls)</label>
+      <button class="btn" id="copy" type="button">Copy results</button>
+      <span class="lt-progress" id="progress" role="status"></span>
+    </div>
+    <p class="small-note" id="callnote"></p>
+
+    <table class="lt-table">
+      <thead><tr><th>Language</th><th>Translation</th><th>Back to English</th><th>Native reader</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </section>
+</main>
+
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+(function () {
+  const cfg = window.CONFIG;
+  const $ = (id) => document.getElementById(id);
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const marks = loadJSON("et-langcheck", {});   // saved verdicts per language: "yes" | "no"
+  const results = {};                            // latest result per language code
+  const targets = cfg.languages.filter((l) => l.code !== "en");
+
+  if (!cfg.translateUrl) $("callnote").textContent = "No translation service is set in config.js (translateUrl), so translation tests will fail.";
+
+  // ---------- Rows ----------
+  const rows = {};
+  targets.forEach((l) => {
+    const tr = document.createElement("tr");
+    const live = (cfg.translateNow || []).includes(l.code);
+    tr.innerHTML =
+      '<td data-label="Language"><span class="lt-lang"></span><span class="lt-codes"></span>' +
+        '<span class="tagx" hidden></span>' +
+        '<div><button class="lt-small" type="button">Test speaking</button></div>' +
+        '<div class="lt-speech" aria-live="polite"></div></td>' +
+      '<td data-label="Translation" class="t-text">Not tested yet</td>' +
+      '<td data-label="Back to English" class="t-back lt-back"></td>' +
+      '<td data-label="Native reader"><div class="lt-mark">' +
+        '<button type="button" class="yes">Looks right</button><button type="button" class="no">Needs fixing</button></div></td>';
+    tr.querySelector(".lt-lang").textContent = l.label;
+    tr.querySelector(".lt-codes").textContent = "translate: " + l.code + " · speech: " + l.speech + (live ? " · switched on" : " · not switched on");
+    rows[l.code] = {
+      tr, tag: tr.querySelector(".tagx"), text: tr.querySelector(".t-text"), back: tr.querySelector(".t-back"),
+      speech: tr.querySelector(".lt-speech"), yes: tr.querySelector(".yes"), no: tr.querySelector(".no")
+    };
+    const setMark = (v) => {
+      marks[l.code] = marks[l.code] === v ? "" : v;
+      saveJSON("et-langcheck", marks);
+      paintMarks(l.code);
+    };
+    rows[l.code].yes.addEventListener("click", () => setMark("yes"));
+    rows[l.code].no.addEventListener("click", () => setMark("no"));
+    tr.querySelector(".lt-small").addEventListener("click", () => testSpeech(l));
+    paintMarks(l.code);
+    $("rows").appendChild(tr);
+  });
+  function paintMarks(code) {
+    const r = rows[code];
+    r.yes.setAttribute("aria-pressed", String(marks[code] === "yes"));
+    r.no.setAttribute("aria-pressed", String(marks[code] === "no"));
+  }
+  function setTag(code, kind, text) {
+    const t = rows[code].tag;
+    t.hidden = false; t.className = "tagx " + kind; t.textContent = text;
+  }
+
+  // ---------- Translation test ----------
+  let running = false, callsUsed = 0;
+  async function one(l, sample, wantBack) {
+    const r = rows[l.code];
+    r.text.textContent = "Translating…"; r.back.textContent = ""; r.tag.hidden = true;
+    const started = Date.now();
+    let out = "", err = "";
+    try { out = await translateOnce(sample, l.code, "en", 12000); callsUsed++; } catch (e) { err = e && e.name === "AbortError" ? "timed out" : "request failed"; }
+    const ms = Date.now() - started;
+    const res = { code: l.code, label: l.label, ms, text: out, back: "", status: "" };
+    if (err) { res.status = "failed: " + err; setTag(l.code, "bad", "Failed (" + err + ")"); r.text.textContent = "No answer."; }
+    else if (!out) { res.status = "empty"; setTag(l.code, "bad", "Empty answer"); r.text.textContent = "The service returned nothing. This language may not be supported."; }
+    else if (out.trim() === sample.trim()) { res.status = "unchanged"; setTag(l.code, "warn", "Unchanged. Probably not supported"); r.text.textContent = out; }
+    else { res.status = "ok"; setTag(l.code, "ok", "Answered in " + (ms / 1000).toFixed(1) + " s"); r.text.textContent = out; }
+
+    if (wantBack && res.status === "ok") {
+      r.back.textContent = "Translating back…";
+      try { res.back = await translateOnce(out, "en", l.code, 12000); callsUsed++; } catch (e) { res.back = ""; }
+      r.back.textContent = res.back || "No answer.";
+    } else if (!wantBack) {
+      r.back.textContent = "";
+    }
+    results[l.code] = res;
+  }
+  $("run").addEventListener("click", async () => {
+    if (running) return;
+    const sample = $("sample").value.trim();
+    if (!sample) { $("progress").textContent = "Type a sample first."; return; }
+    running = true; callsUsed = 0;
+    $("run").disabled = true;
+    const wantBack = $("back").checked;
+    let done = 0;
+    const queue = targets.slice();
+    $("progress").textContent = "Testing 0 of " + targets.length + "…";
+    // Three at a time, so the free quota and the connection are not flooded.
+    async function worker() {
+      while (queue.length) {
+        const l = queue.shift();
+        await one(l, sample, wantBack);
+        done++;
+        $("progress").textContent = "Testing " + done + " of " + targets.length + "…";
+      }
+    }
+    await Promise.all([worker(), worker(), worker()]);
+    $("progress").textContent = "Done. " + callsUsed + " translation calls used in this test.";
+    $("run").disabled = false; running = false;
+  });
+
+  // ---------- Speaking test ----------
+  let activeRec = null;
+  function testSpeech(l) {
+    const out = rows[l.code].speech;
+    if (!SpeechRec) { out.textContent = "Open this page in Google Chrome to test speaking."; return; }
+    if (activeRec) { try { activeRec.abort(); } catch (e) { /* ignore */ } }
+    const rec = new SpeechRec();
+    rec.lang = l.speech; rec.interimResults = true; rec.continuous = false;
+    out.textContent = "Listening. Speak now in " + l.label + "…";
+    let heard = "";
+    rec.onresult = (e) => { heard = Array.from(e.results).map((x) => x[0].transcript).join(" "); out.textContent = "Heard: " + heard; };
+    rec.onerror = (e) => {
+      out.textContent = e.error === "language-not-supported" ? "Chrome does not support this language for speech."
+        : e.error === "no-speech" ? "Didn't hear anything. Check the microphone."
+        : e.error === "not-allowed" || e.error === "service-not-allowed" ? "Microphone is blocked for this page."
+        : e.error === "network" ? "Chrome can't reach its speech service from here."
+        : "Speech problem: " + e.error;
+      (results[l.code] = results[l.code] || { code: l.code, label: l.label }).speech = out.textContent;
+    };
+    rec.onend = () => {
+      if (activeRec === rec) activeRec = null;
+      if (heard) { (results[l.code] = results[l.code] || { code: l.code, label: l.label }).speech = "Heard: " + heard; }
+    };
+    activeRec = rec;
+    try { rec.start(); } catch (e) { out.textContent = "Could not start. Try again."; }
+    setTimeout(() => { try { rec.stop(); } catch (e) { /* ignore */ } }, 10000);
+  }
+
+  // ---------- Copy ----------
+  $("copy").addEventListener("click", async () => {
+    const lines = ["Every Tribe & Tongue language test", "Sample: " + $("sample").value.trim(), ""];
+    targets.forEach((l) => {
+      const r = results[l.code] || {};
+      lines.push(l.label + " (" + l.code + ")");
+      lines.push("  Status: " + (r.status || "not tested"));
+      if (r.text) lines.push("  Translation: " + r.text);
+      if (r.back) lines.push("  Back to English: " + r.back);
+      if (r.speech) lines.push("  Speaking: " + r.speech);
+      lines.push("  Native reader: " + (marks[l.code] === "yes" ? "looks right" : marks[l.code] === "no" ? "needs fixing" : "not checked"));
+      lines.push("");
+    });
+    const b = $("copy");
+    try { await navigator.clipboard.writeText(lines.join("\n")); b.textContent = "Copied"; }
+    catch (e) { b.textContent = "Could not copy"; }
+    setTimeout(() => (b.textContent = "Copy results"), 2500);
+  });
+})();
+</script>
+</body>
+</html>

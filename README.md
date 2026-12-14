@@ -35,6 +35,10 @@ No accounts, no app install for participants.
 - **Report a problem** (admin page) copies a short report (browser, connection, microphone, translation status, recent events; no captions) and opens WhatsApp. Set `supportWhatsApp` in `config.js` to your number, digits only with country code.
 - The admin page shows a reminder to plug in and test the microphone until sound has been heard.
 
+## Language test page
+
+Open `langtest.html` on the deployed site. It sends one English sample through the live translation service for every language, translates it back to English, can test Chrome speech recognition per language, and lets a native reader mark each language "Looks right" or "Needs fixing". Run it before switching a language on in `translateNow`.
+
 ## Files
 
 - `index.html`: landing page
