@@ -42,6 +42,7 @@
 
 <script src="config.js"></script>
 <script src="common.js"></script>
+<script src="translate.js"></script>
 <script>
 (function () {
   const cfg = window.CONFIG;
@@ -57,10 +58,24 @@
     return;
   }
 
-  // Languages on offer: the ones the admin translates into.
-  const offered = cfg.languages.filter((l) => (cfg.translateNow || []).includes(l.code));
-  const langs = offered.length ? offered : cfg.languages;
+  // Languages on offer. Server-translated languages are the ones the admin translates
+  // into; languages this browser can translate on-device (Chrome's built-in Translator)
+  // are added too, so a phone can pick a language the admin never sent.
+  const serverLangs = (cfg.translateNow || []).filter((c) => c !== "en");
+  const offered = cfg.languages.filter((l) => serverLangs.includes(l.code));
+  const langs = (offered.length ? offered : cfg.languages).slice();
+  if (hasOnDeviceTranslator()) {
+    cfg.languages.forEach((l) => { if (!langs.some((x) => x.code === l.code)) langs.push(l); });
+  }
   const labelOf = (code) => (cfg.languages.find((l) => l.code === code) || {}).label || code;
+
+  // Which languages this phone can translate itself (no server call, works offline).
+  const localSet = new Set();
+  if (hasOnDeviceTranslator()) {
+    cfg.languages.forEach((l) => {
+      if (l.code !== "en" && onDeviceCode(l.code)) localSet.add(l.code);
+    });
+  }
 
   // ---------- Phone settings (remembered) ----------
   let lang = loadJSON("et-lang", null);
@@ -77,6 +92,9 @@
 
   // ---------- Language sheet ----------
   const sheet = $("sheet");
+  // Per-language on-device state: "" (server only), "checking", "available",
+  // "downloadable", "downloading", "unavailable", "ready".
+  const localState = {};
   function drawLangList() {
     const ul = $("langList");
     ul.innerHTML = "";
@@ -84,20 +102,52 @@
       const li = document.createElement("li");
       const b = document.createElement("button");
       b.type = "button";
-      b.textContent = l.label;
+      const name = document.createElement("span");
+      name.textContent = l.label;
+      b.appendChild(name);
+      const right = document.createElement("span");
+      right.className = "lang-right";
+      if (localSet.has(l.code)) {
+        const st = localState[l.code] || "";
+        const note = document.createElement("span");
+        note.className = "lang-note";
+        if (st === "ready" || st === "available") note.textContent = "On this phone";
+        else if (st === "downloading") note.textContent = "Downloading…";
+        else if (st === "downloadable") note.textContent = "Downloads once";
+        else if (st === "unavailable") note.textContent = "Needs internet";
+        else note.textContent = "";
+        right.appendChild(note);
+      }
       if (l.code === lang) {
         b.setAttribute("aria-current", "true");
-        b.insertAdjacentHTML("beforeend", '<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5l4 4 8-9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>');
+        right.insertAdjacentHTML("beforeend", '<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5l4 4 8-9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>');
       }
-      b.addEventListener("click", () => { lang = l.code; saveJSON("et-lang", lang); closeSheet(); showLang(); redrawAll(); });
+      b.appendChild(right);
+      b.addEventListener("click", () => { lang = l.code; saveJSON("et-lang", lang); closeSheet(); showLang(); ensureOnDevice(); redrawAll(); });
       li.appendChild(b);
       ul.appendChild(li);
     });
   }
+  // Ask the browser what it can do for each on-device language (fast, cached).
+  // Never overwrites a language that is already downloading or ready.
+  async function probeOnDevice() {
+    for (const code of localSet) {
+      const cur = localState[code];
+      if (cur === "ready" || cur === "downloading") continue;
+      const a = await onDeviceAvailability(code);
+      if (localState[code] === "ready" || localState[code] === "downloading") continue;
+      localState[code] = a;   // "available" | "downloadable" | "downloading" | "unavailable"
+    }
+    if (sheet.open) drawLangList();
+    // A language the browser can translate right now needs no download tap: switch it on.
+    if (lang && localState[lang] === "available") ensureOnDevice();
+    pumpLocal();
+    redrawAll();
+  }
   function openSheet() { drawLangList(); if (typeof sheet.showModal === "function") sheet.showModal(); else sheet.setAttribute("open", ""); $("sheetTitle").focus(); }
   function closeSheet() { if (typeof sheet.close === "function") sheet.close(); else sheet.removeAttribute("open"); }
   sheet.addEventListener("click", (e) => { if (e.target === sheet) closeSheet(); });
-  $("langBtn").addEventListener("click", openSheet);
+  $("langBtn").addEventListener("click", () => { openSheet(); probeOnDevice(); });
   function showLang() { $("langLabel").textContent = lang ? labelOf(lang) : "Choose language"; }
 
   // ---------- Lines (saved on this phone) ----------
@@ -114,18 +164,98 @@
   }
   const maxSeq = () => [...lines.keys()].reduce((m, k) => Math.max(m, k), 0);
 
+  // ---------- Translation on this phone ----------
+  // Lines this phone translated itself (seq -> text), and lines already handed to
+  // the on-device translator (so a redraw never queues the same line twice).
+  const localTr = new Map();
+  const localBusy = new Set();
+  let localChain = Promise.resolve();
+
+  // True when this language is being translated on this phone: the translator object
+  // exists ("ready") or is being created right now ("downloading"). A language the
+  // browser merely reports as available ("available") is not used until ensureOnDevice
+  // has actually made the translator.
+  function localWanted() {
+    if (!lang || lang === "en" || !localSet.has(lang)) return false;
+    const st = localState[lang];
+    return st === "ready" || st === "downloading";
+  }
+  // True when the language could be translated here, but the download has not been allowed yet.
+  function localNeedsTap() {
+    return !!(lang && lang !== "en" && localSet.has(lang) && localState[lang] === "downloadable");
+  }
+
+  // Turn on the on-device translator for the chosen language. Called from the tap on
+  // the language button, so the browser allows a language-pack download.
+  let activating = null;   // the language currently being switched on
+  function ensureOnDevice() {
+    if (!lang || lang === "en" || !localSet.has(lang)) return;
+    const st = localState[lang];
+    if (st !== "available" && st !== "downloadable" && st !== "downloading") return;
+    if (activating === lang || st === "downloading") return;
+    const code = lang;
+    activating = code;
+    localState[code] = "downloading";
+    redrawAll();
+    onDeviceTranslator(code, () => {})
+      .then(() => {
+        localState[code] = "ready";
+        activating = null;
+        redrawAll();
+        updateStatus();
+        pumpLocal();
+      })
+      .catch(() => {
+        // No model for this language on this device: the server translation is the fallback.
+        localState[code] = "unavailable";
+        activating = null;
+        redrawAll();
+        updateStatus();
+      });
+  }
+
+  // Translate, on this phone, every line in the current language that still needs it.
+  // Runs one at a time (Chrome's translator works sequentially) and never throws.
+  function pumpLocal() {
+    if (!localWanted()) return;
+    const code = lang;
+    const todo = [...lines.values()]
+      .filter((l) => l.seq && l.source && !localTr.has(l.seq) && !localBusy.has(l.seq))
+      .sort((a, b) => a.seq - b.seq);
+    if (!todo.length) return;
+    todo.forEach((l) => {
+      localBusy.add(l.seq);
+      localChain = localChain.then(async () => {
+        try {
+          if (!localWanted() || lang !== code) return;
+          const out = await translateOnDevice(l.source, code);
+          if (out && lang === code) { localTr.set(l.seq, out); paintLine(lines.get(l.seq)); }
+        } catch (e) { /* fall back to the server text */ }
+        finally { localBusy.delete(l.seq); }
+      });
+    });
+  }
+
   function textFor(line) {
     const active = lang || "en";
     if (line.sourceLang && active === line.sourceLang) return { text: line.source, pending: false };
+    // 1) A translation this phone made itself wins: it works offline and never waits on the server.
+    const local = localTr.get(line.seq);
+    if (local) return { text: local, pending: false };
+    // 2) Otherwise the translation that travelled with the caption.
     const t = line.translations && line.translations[active];
-    return t ? { text: t, pending: false } : { text: line.source, pending: true };
+    if (t) return { text: t, pending: false };
+    // 3) Still waiting. If this phone is translating it, say so instead of "coming".
+    if (localWanted() && localSet.has(active)) return { text: line.source, pending: true, local: true };
+    if (localNeedsTap()) return { text: line.source, pending: true, needsTap: true };
+    return { text: line.source, pending: true };
   }
 
   const stream = $("stream"), empty = $("empty");
   const els = new Map();
   function paintLine(line) {
     let el = els.get(line.seq);
-    const { text, pending } = textFor(line);
+    const { text, pending, local, needsTap } = textFor(line);
     if (!el) {
       el = document.createElement("p");
       el.className = "line";
@@ -140,7 +270,17 @@
     if (pending && lang && lang !== line.sourceLang) {
       const tag = document.createElement("span");
       tag.className = "tag";
-      tag.textContent = "Original text. Translation coming.";
+      if (needsTap) {
+        tag.textContent = "Translate on this phone: ";
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "tag-btn";
+        b.textContent = "Turn on";
+        b.addEventListener("click", () => { ensureOnDevice(); });
+        tag.appendChild(b);
+      } else {
+        tag.textContent = local ? "Translating on this phone…" : "Original text. Translation coming.";
+      }
       el.appendChild(tag);
     }
   }
@@ -173,6 +313,7 @@
     ageLines();
     saveLines();
     if (following) scrollLatest(); else $("jump").hidden = false;
+    pumpLocal();
   }
 
   // ---------- Connection ----------
@@ -206,6 +347,20 @@
     chip.textContent = text;
     banner.hidden = !note;
     banner.textContent = note;
+    if (localNeedsTap()) {
+      banner.hidden = false;
+      banner.textContent = "Translate " + labelOf(lang) + " on this phone, even without internet. ";
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "tag-btn";
+      b.textContent = "Turn on";
+      b.addEventListener("click", () => { ensureOnDevice(); });
+      banner.appendChild(b);
+    } else if (!note && !banner.hidden) {
+      // The banner was showing the "turn on" prompt: clear it as soon as it no longer applies.
+      banner.hidden = true;
+      banner.textContent = "";
+    }
     if (empty.parentNode) {
       empty.textContent = speakerHere && speaker.running
         ? "The speaker is ready. Captions appear here as they speak."
@@ -241,6 +396,7 @@
   redrawAll();
   updateStatus();
   keepAwake();
+  probeOnDevice();
   if (!lang) openSheet();
   if (lines.size) { following = true; setTimeout(() => window.scrollTo(0, document.documentElement.scrollHeight), 50); }
 })();

@@ -10,8 +10,11 @@ window.CONFIG = {
   translateUrl: "https://script.google.com/macros/s/AKfycbwKohvzzDdnJWrnyt4opWXDo1nSSiT8t04e040NUZasU--uqODEy4eDq2TUTYGDfBQ/exec",
 
   // Limits while the free translation quota is being tested.
-  // Only these languages are translated, and only these appear in the participant's language list.
+  // Only these languages are translated on the server, and only these appear in the
+  // participant's language list (plus the on-device languages below).
   // (Captions always show in the speaker's own language.)
+  // Languages in the on-device table (translate.js: zh-CN, zh-TW, vi, ru, th, ja, ko, ...)
+  // are translated on the phone itself and do NOT use the server quota.
   translateNow: ["en", "ms", "zh-CN", "vi"],
   // Stop translating after this many calls in one session (each sentence uses one call per language).
   maxTranslationCalls: 2000,

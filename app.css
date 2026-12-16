@@ -178,6 +178,8 @@ body.reader[data-theme="light"] { --bg: #f6f7fb; --fg: #12162b; --dim: #565d7c; 
 .line[data-age="2"] { opacity: .66; }
 .line.pending { font-style: italic; color: var(--dim); }
 .line .tag { display: block; margin-top: 2px; font-family: var(--sans); font-style: normal; font-size: 13px; color: var(--dim); }
+.tag-btn { margin-left: 4px; padding: 2px 10px; border: 1px solid var(--lamp); border-radius: 999px; background: none; color: var(--lamp); font-size: 13px; font-weight: 700; }
+.tag-btn:hover { background: var(--lamp); color: var(--lamp-ink); }
 .empty { color: var(--dim); font-family: var(--sans); font-size: 18px; padding: 8px 0 0 17px; max-width: 30ch; }
 
 .jump { position: fixed; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 13px 22px; border: 0; border-radius: 999px; background: var(--lamp); color: var(--lamp-ink); font-weight: 650; font-size: 16px; box-shadow: 0 6px 22px rgba(0,0,0,.35); }
@@ -187,8 +189,10 @@ dialog.sheet::backdrop { background: rgba(5, 8, 20, .62); }
 .sheet h2:focus { outline: none; }
 .sheet h2 { margin: 0; padding: 22px 22px 10px; font-family: var(--serif); font-size: 23px; }
 .lang-list { list-style: none; margin: 0; padding: 0 0 12px; }
-.lang-list button { width: 100%; min-height: 58px; display: flex; align-items: center; justify-content: space-between; padding: 0 22px; background: none; color: var(--fg); border: 0; border-top: 1px solid var(--edge); font-size: 19px; text-align: left; }
+.lang-list button { width: 100%; min-height: 58px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 22px; background: none; color: var(--fg); border: 0; border-top: 1px solid var(--edge); font-size: 19px; text-align: left; }
 .lang-list button[aria-current="true"] { font-weight: 700; }
+.lang-right { display: flex; align-items: center; gap: 8px; flex: none; }
+.lang-note { font-size: 12px; font-weight: 600; color: var(--dim); white-space: nowrap; }
 @media (min-width: 700px) { dialog.sheet { margin: auto; border-radius: 22px; } }
 
 /* ---------- Landing ---------- */

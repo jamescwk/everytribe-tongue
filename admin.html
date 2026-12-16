@@ -90,6 +90,7 @@
 <script src="config.js"></script>
 <script src="vendor/qrcode.js"></script>
 <script src="common.js"></script>
+<script src="translate.js"></script>
 <script>
 async function bootAdmin() {
   const cfg = window.CONFIG;
@@ -303,13 +304,18 @@ async function bootAdmin() {
   }, 8000);
 
   // ---------- Publishing a spoken line ----------
+  // Languages that phones can translate themselves (Chrome's built-in Translator) do
+  // not need a server call: the phone does it. Only the rest use the Apps Script quota.
+  function serverTargets(source) {
+    const limited = cfg.translateNow || [];
+    return cfg.languages
+      .filter((l) => l.code !== source && limited.includes(l.code) && !onDeviceCode(l.code))
+      .map((l) => l.code);
+  }
   function publish(text) {
     if (!text) return;
     const source = speakerCode();
-    const limited = cfg.translateNow || [];
-    const targets = translationOn()
-      ? cfg.languages.filter((l) => l.code !== source && limited.includes(l.code)).map((l) => l.code)
-      : [];
+    const targets = translationOn() ? serverTargets(source) : [];
     const item = { seq: ++seq, source: text, sourceLang: source, translations: {}, ts: Date.now(), missing: targets, tries: {} };
     history.push(item);
     persist();
@@ -567,6 +573,7 @@ async function bootAdmin() {
     out.push("Speech problem: " + (speechError || "none") + "   Speaker language: " + langSel.value);
     out.push("Waiting to send: " + queue.length);
     out.push("Translation: " + (translationOn() ? "on" : "off") + "   Languages: " + (cfg.translateNow || []).join(", ") +
+      "   On-device (phone translates): " + (cfg.languages.filter((l) => l.code !== "en" && onDeviceCode(l.code)).map((l) => l.code).join(", ") || "none") +
       "   Calls used: " + calls + "/" + (cfg.maxTranslationCalls || "no limit") +
       "   Lines waiting: " + missingCount() + "   Failures in a row: " + consecutiveFails);
     out.push("");
