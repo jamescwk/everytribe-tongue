@@ -13,7 +13,7 @@ No accounts, no app install for participants.
 2. Press Start and speak. The text appears on the admin page.
 3. Open the share link in a second tab in the same browser to see captions there.
 
-**The admin page works only in Google Chrome on a laptop or desktop** (speech recognition isn't supported in Firefox or on most phone browsers). It also needs an internet connection. Participants can use any phone browser. Pages must be opened from a secure address (https) or `localhost`.
+**The admin page works in Google Chrome on a laptop, desktop or Android phone** (speech recognition isn't supported in Firefox, and is unconfirmed on iPhone). On a phone, keep the page on screen and the phone unlocked while speaking: Android pauses speech recognition when the screen locks or another app is in front, and the microphone level bar is off while speaking. It also needs an internet connection. Participants can use any browser. Chinese and Vietnamese are translated by the server, so they work everywhere; other on-device languages need Chrome. Pages must be opened from a secure address (https) or `localhost`.
 
 ## Going live for participants (developer setup, one time)
 

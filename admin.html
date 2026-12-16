@@ -10,12 +10,12 @@
 
 <header class="bar">
   <span class="wordmark">Every Tribe &amp; Tongue</span>
-  <span class="bar-note">Admin · use Google Chrome on a laptop</span>
+  <span class="bar-note">Admin · use Google Chrome (laptop or Android phone)</span>
 </header>
 
 <div class="block" id="unsupported" hidden>
   <h1>Open this page in Google Chrome</h1>
-  <p>Speech recognition works only in Chrome on a laptop or desktop. Firefox and most phone browsers can't run the admin page.</p>
+  <p>Speech recognition works in Google Chrome on a laptop, desktop or Android phone. Firefox and iPhone browsers can't run the admin page.</p>
   <p class="small-note">Copy this address and paste it into Chrome:</p>
   <input class="link-box" id="pageUrl" readonly>
 </div>
@@ -39,7 +39,7 @@
       <select id="lang"></select>
     </div>
 
-    <p class="hint" id="micHint">Before you start: plug in your microphone, press Test microphone, and speak. The bar should move. If it doesn't, choose the right microphone in your computer's sound settings.</p>
+    <p class="hint" id="micHint">Before you start: plug in your microphone, press Test microphone, and speak. The bar should move. If it doesn't, choose the right microphone in your device's sound settings. On a phone, keep this page open on screen and don't lock the phone while speaking.</p>
 
     <button class="go" id="toggle" type="button">Start</button>
 
@@ -108,6 +108,9 @@ async function bootAdmin() {
   window.addEventListener("unhandledrejection", (e) => log("page error: " + ((e.reason && e.reason.message) || e.reason || "unknown")));
 
   const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  // On Android, the level meter and speech recognition compete for the microphone, so
+  // the meter is only used for "Test microphone" and is switched off while speaking.
+  const isAndroid = /Android/i.test(navigator.userAgent);
   if (!SpeechRec) {
     $("app").hidden = true;
     $("unsupported").hidden = false;
@@ -304,12 +307,13 @@ async function bootAdmin() {
   }, 8000);
 
   // ---------- Publishing a spoken line ----------
-  // Languages that phones can translate themselves (Chrome's built-in Translator) do
-  // not need a server call: the phone does it. Only the rest use the Apps Script quota.
+  // Every language in translateNow is translated on the server, so phones without Chrome's
+  // built-in Translator (Firefox, iPhone, older Chrome) still get text. A phone that can
+  // translate on-device prefers its own result. Other languages are left to the phone.
   function serverTargets(source) {
     const limited = cfg.translateNow || [];
     return cfg.languages
-      .filter((l) => l.code !== source && limited.includes(l.code) && !onDeviceCode(l.code))
+      .filter((l) => l.code !== source && limited.includes(l.code))
       .map((l) => l.code);
   }
   function publish(text) {
@@ -329,13 +333,15 @@ async function bootAdmin() {
   let recognizer = null;
   function buildRecognizer() {
     const r = new SpeechRec();
+    let doneIdx = 0; // Android Chrome can resend earlier results; publish each one once
+    r.onstart = () => { doneIdx = 0; };
     r.continuous = true;
     r.interimResults = false;
     r.lang = langSel.value;
     r.onresult = (event) => {
       speechError = "";
-      for (let i = event.resultIndex; i < event.results.length; i++) {
-        if (event.results[i].isFinal) publish(event.results[i][0].transcript.trim());
+      for (let i = Math.max(event.resultIndex, doneIdx); i < event.results.length; i++) {
+        if (event.results[i].isFinal) { doneIdx = i + 1; publish(event.results[i][0].transcript.trim()); }
       }
       updateUI();
     };
@@ -396,7 +402,7 @@ async function bootAdmin() {
     updateMicText();
   }
   function updateMicText() {
-    $("meterLabel").textContent = !micStream ? "Microphone is off" : mic === "quiet" ? "No sound heard" : "Microphone is on";
+    $("meterLabel").textContent = !micStream ? (running && isAndroid ? "Listening (no level bar on phones)" : "Microphone is off") : mic === "quiet" ? "No sound heard" : "Microphone is on";
   }
   $("testMic").addEventListener("click", async () => {
     if (running) return;
@@ -405,8 +411,16 @@ async function bootAdmin() {
     updateUI();
   });
 
-  // ---------- Keep the laptop awake ----------
+  // ---------- Keep the device awake ----------
   let awake = null;
+  // Phones pause speech recognition when the screen locks or another app is in front.
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") { if (running) log("page hidden: speech may pause"); return; }
+    if (running && recognizer) {
+      log("page visible again: restarting speech");
+      try { recognizer.start(); } catch (err) { /* already running */ }
+    }
+  });
 
   // ---------- Start / Stop ----------
   function setButton() {
@@ -419,8 +433,10 @@ async function bootAdmin() {
       if (testing) { testing = false; stopMeter(); $("testMic").textContent = "Test microphone"; }
       speechError = "";
       if (!(await startMeter())) { setButton(); return; }
+      if (isAndroid) stopMeter(); // permission is granted; free the mic for speech recognition
       recognizer = buildRecognizer();
       running = true;
+      updateMicText();
       try { recognizer.start(); } catch (e) { /* ignore */ }
       awake = keepAwake();
       $("testMic").hidden = true;
@@ -495,13 +511,13 @@ async function bootAdmin() {
       if (testing) { title = "Testing the microphone"; text = mic === "quiet" ? "We can't hear anything. Check the microphone is plugged in and switched on." : "Speak now. The bar should move when you talk."; }
     } else if (!online) {
       title = "No internet";
-      text = "Captions are saved on this laptop and will send when the connection returns." + (waiting ? " Waiting to send: " + waiting + "." : "");
+      text = "Captions are saved on this device and will send when the connection returns." + (waiting ? " Waiting to send: " + waiting + "." : "");
     } else if (bus && bus.mode === "live" && linkState !== "online") {
       title = "Reconnecting to participants";
       text = "Captions are saved and will send as soon as the link is back." + (waiting ? " Waiting to send: " + waiting + "." : "");
     } else if (mic === "quiet") {
       title = "We can't hear anything";
-      text = "Check the microphone is plugged in, switched on, and chosen in your computer's sound settings.";
+      text = "Check the microphone is plugged in, switched on, and chosen in your device's sound settings.";
     } else if (speechError === "network") {
       title = "Speech service unreachable";
       text = "Chrome can't reach its speech service. Check the internet connection. It will keep trying.";
@@ -527,7 +543,7 @@ async function bootAdmin() {
     $("micHint").hidden = running || heardSound;
     $("stateTitle").textContent = title;
     $("stateText").textContent = text;
-    $("sessionNote").textContent = history.length ? history.length + " lines this session. Saved on this laptop." : "Nothing recorded yet.";
+    $("sessionNote").textContent = history.length ? history.length + " lines this session. Saved on this device." : "Nothing recorded yet.";
     renderFeed();
   }
   window.addEventListener("online", () => { log("internet back"); flush(); updateUI(); });
