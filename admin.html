@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Admin · Every Tribe &amp; Tongue</title>
+<title>Admin · Kinspeak</title>
 <link rel="stylesheet" href="app.css">
 </head>
 <body class="adm adm-one">
 
 <header class="bar">
-  <span class="wordmark">Every Tribe &amp; Tongue</span>
+  <span class="wordmark">Kinspeak</span>
   <span class="bar-note">Admin · use Chrome on a laptop or Android phone</span>
 </header>
 
@@ -613,7 +613,7 @@ async function bootAdmin() {
   $("download").addEventListener("click", () => {
     if (!history.length) { alert("There is nothing to download yet."); return; }
     const out = [];
-    out.push("Every Tribe & Tongue transcript, session " + sessionId, "");
+    out.push("Kinspeak transcript, session " + sessionId, "");
     history.forEach((h) => {
       const t = new Date(h.ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
       out.push("[" + t + "] (" + h.sourceLang + ") " + h.source);
@@ -630,7 +630,7 @@ async function bootAdmin() {
 
   function buildReport() {
     const out = [];
-    out.push("Every Tribe & Tongue problem report");
+    out.push("Kinspeak problem report");
     out.push("Time: " + new Date().toString());
     out.push("Version: " + VERSION + "   Session: " + sessionId + "   Lines: " + history.length);
     out.push("Browser: " + navigator.userAgent);

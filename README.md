@@ -1,4 +1,4 @@
-# everytribe-tongue
+# Kinspeak
 
 Simple live captions and translation for church sessions.
 
