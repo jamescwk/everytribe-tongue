@@ -162,7 +162,7 @@ async function openSessionChannel(sessionId, onStatus, authIn) {
     report("connecting");
     connect();
   } else {
-    const bc = new BroadcastChannel("everytribe-" + sessionId);
+    const bc = new BroadcastChannel("kinspeak-" + sessionId);
     bc.onmessage = (e) => { const m = e.data || {}; if (m.event) receive(m.event, m.payload); };
     bus.send = async (event, payload) => { try { bc.postMessage({ event, payload: await wrapOut(event, payload) }); return true; } catch (e) { return false; } };
     report("online");
@@ -275,4 +275,4 @@ function sha256Hex(str) {
   }
   return H.map((x) => x.toString(16).padStart(8, "0")).join("");
 }
-function pinHash(pin) { return sha256Hex("everytribe:" + String(pin).trim()); }
+function pinHash(pin) { return sha256Hex("kinspeak:" + String(pin).trim()); }
