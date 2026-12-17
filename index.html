@@ -3,17 +3,288 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Kinspeak</title>
-<link rel="stylesheet" href="app.css">
+<title>Kinspeak: Any tongue. All kin. Come in.</title>
+<meta name="description" content="Kinspeak turns one speaker into live captions and translation in every listener's language.">
+<style>
+  :root {
+    --night: #1E2A4A;      /* Night Ink */
+    --terra: #C4572E;      /* Terracotta */
+    --gold: #D9A441;       /* Harvest Gold */
+    --sage: #6E8B6B;       /* Sage */
+    --blue: #3F5E8C;       /* arc blue (from the logo) */
+    --clay: #B57A4E;       /* arc brown (from the logo) */
+    --cream: #FAF6EE;      /* page background */
+    --ink-soft: #5C4B3B;   /* body text */
+    --line: #E6DCCB;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--cream); color: var(--ink-soft); font: 17px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  h1, h2, h3 { font-family: Georgia, "Times New Roman", serif; color: var(--night); line-height: 1.15; margin: 0; font-weight: 700; }
+  h1 { font-size: clamp(40px, 6vw, 68px); letter-spacing: -0.01em; }
+  h2 { font-size: clamp(30px, 4vw, 44px); }
+  h3 { font-size: 21px; }
+  p { margin: 0; }
+  a { color: inherit; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+  .eyebrow { font-size: 13px; letter-spacing: .14em; text-transform: uppercase; color: var(--clay); font-weight: 600; margin-bottom: 14px; }
+
+  /* Header */
+  header { padding: 22px 0; }
+  .bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; }
+  .brand span { font: 700 24px Georgia, serif; color: var(--night); }
+  nav { display: flex; gap: 22px; align-items: center; flex-wrap: wrap; }
+  nav a { text-decoration: none; color: var(--night); font-size: 15px; }
+  nav a:hover { color: var(--terra); }
+
+  /* Buttons */
+  .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 0 26px; border-radius: 999px; font-weight: 600; font-size: 16px; text-decoration: none; border: 2px solid var(--night); color: var(--night); background: transparent; }
+  .btn.primary { background: var(--night); color: #fff; }
+  .btn.gold { background: var(--gold); border-color: var(--gold); color: var(--night); }
+  .btn:hover { filter: brightness(1.06); }
+  .btn.light { border-color: #fff; color: #fff; }
+
+  /* Hero */
+  .hero { padding: 40px 0 88px; }
+  .hero-grid { display: grid; grid-template-columns: 1.1fr 1fr; gap: 48px; align-items: center; }
+  .hero p.lead { margin-top: 22px; font-size: 19px; max-width: 34em; }
+  .hero .actions { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 30px; }
+  .hero .small { margin-top: 22px; font-size: 14px; color: var(--clay); }
+  .emblem { position: relative; width: min(100%, 440px); aspect-ratio: 1; margin: 0 auto; }
+  .emblem svg { width: 100%; height: 100%; }
+  .chip { position: absolute; padding: 10px 18px; border-radius: 999px; color: #fff; font-weight: 600; font-size: 15px; white-space: nowrap; box-shadow: 0 2px 8px rgba(30,42,74,.12); }
+
+  /* Benefits */
+  .section { padding: 88px 0; }
+  .section.white { background: #fff; }
+  .section.dark { background: var(--night); }
+  .section.dark h2, .section.dark h3 { color: #fff; }
+  .section.dark p { color: #D9DEE9; }
+  .section-head { max-width: 760px; margin-bottom: 44px; }
+  .cards4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
+  .card { background: var(--cream); border-radius: 16px; padding: 26px; border: 1px solid var(--line); }
+  .card .dot { width: 14px; height: 14px; border-radius: 50%; margin-bottom: 18px; }
+  .card p { margin-top: 10px; font-size: 15px; }
+
+  /* Why */
+  .why { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; align-items: start; }
+  .why .point { display: grid; grid-template-columns: 38px 1fr; gap: 16px; margin-bottom: 26px; }
+  .why .num { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 700; }
+  .why .point p { margin-top: 4px; font-size: 16px; }
+
+  /* Steps */
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .step { background: #fff; border-radius: 16px; padding: 30px; border-top: 6px solid var(--c); box-shadow: 0 1px 3px rgba(30,42,74,.06); }
+  .step .n { font: 700 42px Georgia, serif; color: var(--c); }
+  .step h3 { margin-top: 10px; }
+  .step p { margin-top: 10px; font-size: 15px; }
+
+  /* Call to action */
+  .cta { background: var(--terra); color: #fff; padding: 88px 0; }
+  .cta h2 { color: #fff; font-size: clamp(34px, 5vw, 54px); max-width: 16em; }
+  .cta p { margin-top: 18px; font-size: 19px; max-width: 34em; color: #FBE7DC; }
+  .cta .actions { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 32px; }
+  .cta .note { margin-top: 22px; font-size: 14px; color: #FBE7DC; }
+
+  /* Privacy */
+  .privacy { padding: 64px 0; border-top: 1px solid var(--line); }
+  .privacy p { max-width: 46em; font-size: 15px; }
+  .privacy h2 { font-size: 26px; margin-bottom: 14px; }
+
+  /* Footer */
+  footer { background: var(--night); color: #D9DEE9; padding: 44px 0 52px; font-size: 14px; }
+  footer .row { display: flex; justify-content: space-between; gap: 24px; flex-wrap: wrap; align-items: center; }
+  footer a { color: #fff; }
+  footer .tag { font-family: Georgia, serif; color: #fff; font-size: 16px; }
+  footer .links { display: flex; gap: 22px; flex-wrap: wrap; }
+
+  @media (max-width: 960px) {
+    .hero-grid, .why { grid-template-columns: 1fr; }
+    .cards4 { grid-template-columns: repeat(2, 1fr); }
+    .steps { grid-template-columns: 1fr; }
+    nav .hide-s { display: none; }
+  }
+  @media (max-width: 560px) {
+    .cards4 { grid-template-columns: 1fr; }
+    .section { padding: 64px 0; }
+    .hero { padding: 24px 0 64px; }
+  }
+</style>
 </head>
-<body class="landing">
-  <div class="landing-inner">
-    <h1>Kinspeak</h1>
-    <p>Live captions and translation for church services. The speaker talks, and everyone reads along in their own language.</p>
-    <a class="go" href="admin.html">Open the admin page</a>
-    <p class="note">Joining as a participant? Open the link or scan the QR code the admin shared with you.</p>
-    <p class="note small">What happens to what is said: the admin's browser sends the speaker's voice to Google to turn it into text. The text and its translations pass through Supabase and a translation service, and are shown and kept in your phone's browser. Machine translation can make mistakes, so it is not an official record. Please ask the admin if you have questions about this.</p>
-    <p class="note small"><a href="langtest.html">Language test (for the person setting this up)</a></p>
+<body>
+
+<header>
+  <div class="wrap bar">
+    <a class="brand" href="index.html" aria-label="Kinspeak home">
+      <svg width="44" height="44" viewBox="0 0 100 100" aria-hidden="true">
+        <g fill="none" stroke-width="8" stroke-linecap="round">
+          <circle cx="50" cy="50" r="38" stroke="#1E2A4A" stroke-dasharray="32 400" transform="rotate(-88 50 50)"/>
+          <circle cx="50" cy="50" r="38" stroke="#C4572E" stroke-dasharray="32 400" transform="rotate(-28 50 50)"/>
+          <circle cx="50" cy="50" r="38" stroke="#D9A441" stroke-dasharray="32 400" transform="rotate(32 50 50)"/>
+          <circle cx="50" cy="50" r="38" stroke="#6E8B6B" stroke-dasharray="32 400" transform="rotate(92 50 50)"/>
+          <circle cx="50" cy="50" r="38" stroke="#3F5E8C" stroke-dasharray="32 400" transform="rotate(152 50 50)"/>
+          <circle cx="50" cy="50" r="38" stroke="#B57A4E" stroke-dasharray="32 400" transform="rotate(212 50 50)"/>
+        </g>
+        <circle cx="50" cy="50" r="9" fill="#D9A441"/>
+      </svg>
+      <span>Kinspeak</span>
+    </a>
+    <nav aria-label="Main">
+      <a class="hide-s" href="#benefits">Benefits</a>
+      <a class="hide-s" href="#why">Why Kinspeak</a>
+      <a class="hide-s" href="#how">How it works</a>
+      <a class="btn primary" href="admin.html" style="min-height:44px;padding:0 20px;">Open the admin page</a>
+    </nav>
   </div>
+</header>
+
+<main>
+
+<section class="hero">
+  <div class="wrap hero-grid">
+    <div>
+      <p class="eyebrow">Live captions and translation</p>
+      <h1>Any tongue. All kin. Come in.</h1>
+      <p class="lead">Kinspeak turns one speaker into captions and translation in every listener's language, for the room, online or offline.</p>
+      <div class="actions">
+        <a class="btn primary" href="admin.html">Open the admin page</a>
+        <a class="btn" href="langtest.html">Language test</a>
+      </div>
+      <p class="small">Built for churches, classrooms and community events.</p>
+    </div>
+
+    <div class="emblem" aria-hidden="true">
+      <svg viewBox="0 0 100 100">
+        <circle cx="50" cy="50" r="38" fill="none" stroke="#E6DCCB" stroke-width="0.4" stroke-dasharray="1 1.5"/>
+        <circle cx="50" cy="50" r="34" fill="#fff"/>
+        <g fill="none" stroke-width="5" stroke-linecap="round">
+          <circle cx="50" cy="50" r="22" stroke="#1E2A4A" stroke-dasharray="20 200" transform="rotate(-88 50 50)"/>
+          <circle cx="50" cy="50" r="22" stroke="#C4572E" stroke-dasharray="20 200" transform="rotate(-28 50 50)"/>
+          <circle cx="50" cy="50" r="22" stroke="#D9A441" stroke-dasharray="20 200" transform="rotate(32 50 50)"/>
+          <circle cx="50" cy="50" r="22" stroke="#6E8B6B" stroke-dasharray="20 200" transform="rotate(92 50 50)"/>
+          <circle cx="50" cy="50" r="22" stroke="#3F5E8C" stroke-dasharray="20 200" transform="rotate(152 50 50)"/>
+          <circle cx="50" cy="50" r="22" stroke="#B57A4E" stroke-dasharray="20 200" transform="rotate(212 50 50)"/>
+        </g>
+        <circle cx="50" cy="50" r="5" fill="#D9A441"/>
+      </svg>
+      <span class="chip" style="top:2%;left:50%;transform:translateX(-50%);background:var(--night)">Selamat</span>
+      <span class="chip" style="top:20%;left:-4%;background:var(--clay)">你好</span>
+      <span class="chip" style="top:20%;right:-4%;background:var(--terra)">Kumusta</span>
+      <span class="chip" style="top:56%;left:-6%;background:var(--blue)">Shalom</span>
+      <span class="chip" style="top:56%;right:-6%;background:var(--gold);color:var(--night)">Karibu</span>
+      <span class="chip" style="bottom:2%;left:50%;transform:translateX(-50%);background:var(--sage)">Namaste</span>
+    </div>
+  </div>
+</section>
+
+<section class="section white" id="benefits">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">Benefits</p>
+      <h2>Everything your room needs to understand each other</h2>
+    </div>
+    <div class="cards4">
+      <div class="card">
+        <div class="dot" style="background:var(--terra)"></div>
+        <h3>Captions as you speak</h3>
+        <p>Words appear on every phone in the room while the speaker talks.</p>
+      </div>
+      <div class="card">
+        <div class="dot" style="background:var(--gold)"></div>
+        <h3>Translation in each listener's language</h3>
+        <p>Each person picks their own language. Phones translate on their own where their browser supports it.</p>
+      </div>
+      <div class="card">
+        <div class="dot" style="background:var(--sage)"></div>
+        <h3>The languages your people speak</h3>
+        <p>The admin chooses the languages for each session. New languages are added after they are tested.</p>
+      </div>
+      <div class="card">
+        <div class="dot" style="background:var(--blue)"></div>
+        <h3>One room, every listener</h3>
+        <p>Everyone shares the same moment and reads the message in their own tongue.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section dark" id="why">
+  <div class="wrap why">
+    <div>
+      <p class="eyebrow" style="color:var(--gold)">Why Kinspeak</p>
+      <h2>Built for the room, not only the screen</h2>
+      <p style="margin-top:22px;font-size:18px;">Many captioning tools assume a strong connection and a short list of languages. Kinspeak is designed for the gatherings where that breaks down.</p>
+    </div>
+    <div>
+      <div class="point"><div class="num" style="background:var(--terra)">1</div><div><h3>No app to install</h3><p>Participants open a link or scan a code in any phone browser.</p></div></div>
+      <div class="point"><div class="num" style="background:var(--gold);color:var(--night)">2</div><div><h3>Community languages</h3><p>Add the languages your own community speaks, not only the most common ones.</p></div></div>
+      <div class="point"><div class="num" style="background:var(--sage)">3</div><div><h3>One speaker, many listeners</h3><p>Each listener chooses their own language inside the same room.</p></div></div>
+      <div class="point"><div class="num" style="background:var(--blue)">4</div><div><h3>Simple to run</h3><p>Built so a volunteer can run it, and clear enough for every age in the room.</p></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="how">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">How it works</p>
+      <h2>Three steps to a room that understands itself</h2>
+    </div>
+    <div class="steps">
+      <div class="step" style="--c:var(--terra)">
+        <div class="n">01</div>
+        <h3>Open a room</h3>
+        <p>The admin starts a session on a laptop with a microphone, and shares the link or QR code.</p>
+      </div>
+      <div class="step" style="--c:var(--gold)">
+        <div class="n">02</div>
+        <h3>Speak your tongue</h3>
+        <p>Captions and translations appear live in the languages the admin chose for the session.</p>
+      </div>
+      <div class="step" style="--c:var(--sage)">
+        <div class="n">03</div>
+        <h3>Everyone hears their own</h3>
+        <p>Each listener reads the message in their language. Pages stay readable on a weak connection.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="cta">
+  <div class="wrap">
+    <h2>Start a room in your tongue.</h2>
+    <p>Setting up for your community? Use the language test first, then open the admin page to run a session.</p>
+    <div class="actions">
+      <a class="btn gold" href="admin.html">Open the admin page</a>
+      <a class="btn light" href="langtest.html">Language test</a>
+    </div>
+    <p class="note">Joining as a participant? Open the link or scan the QR code the admin shared with you.</p>
+  </div>
+</section>
+
+<section class="privacy" id="privacy">
+  <div class="wrap">
+    <h2>What happens to what is said</h2>
+    <p>The admin's browser sends the speaker's voice to Google to turn it into text. The text and its translations pass through Supabase and a translation service, and are shown and kept in your phone's browser. Machine translation can make mistakes, so it is not an official record. Please ask the admin if you have questions about this.</p>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap row">
+    <div>
+      <div class="tag">Kinspeak</div>
+      <div style="margin-top:6px;">Any tongue. All kin. Come in.</div>
+    </div>
+    <div class="links">
+      <a href="admin.html">Admin page</a>
+      <a href="langtest.html">Language test</a>
+      <a href="#privacy">Privacy</a>
+    </div>
+  </div>
+</footer>
+
 </body>
 </html>
