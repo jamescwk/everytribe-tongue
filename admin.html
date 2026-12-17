@@ -6,7 +6,7 @@
 <title>Admin · Every Tribe &amp; Tongue</title>
 <link rel="stylesheet" href="app.css">
 </head>
-<body class="adm">
+<body class="adm adm-one">
 
 <header class="bar">
   <span class="wordmark">Every Tribe &amp; Tongue</span>
@@ -34,36 +34,38 @@
     <h1 class="state-title" id="stateTitle">Ready to start</h1>
     <p class="state-text" id="stateText" role="status" aria-live="polite"></p>
 
-    <div class="field">
-      <label for="lang">Language the speaker uses</label>
-      <select id="lang"></select>
+    <ul class="checks" aria-label="Checks">
+      <li><span class="dot" id="dot-mic"></span><span>Microphone</span><span class="check-state" id="st-mic">Not tested</span></li>
+      <li><span class="dot" id="dot-net"></span><span>Internet</span><span class="check-state" id="st-net">Checking</span></li>
+      <li><span class="dot" id="dot-link"></span><span>Link</span><span class="check-state" id="st-link">Connecting</span></li>
+      <li><span class="dot" id="dot-tr"></span><span>Translation</span><span class="check-state" id="st-tr">Checking</span></li>
+    </ul>
+
+    <div class="controls">
+      <div class="field">
+        <label for="lang">Speaker's language</label>
+        <select id="lang"></select>
+      </div>
+      <button class="go" id="toggle" type="button">Start</button>
     </div>
 
     <p class="hint" id="micHint">Before you start: plug in a microphone, press Test microphone and speak. The bar should move. If it doesn't, check your device's sound settings.</p>
-    <p class="hint" id="phoneHint" hidden>On a phone: keep this page on screen and the phone unlocked while speaking. Locking the screen or switching apps pauses the captions.</p>
+    <p class="hint" id="phoneHint" hidden>Keep this page on screen and the phone unlocked while speaking.</p>
 
-    <button class="go" id="toggle" type="button">Start</button>
-
-    <div class="meter-row">
+    <div class="meter-row" id="meterRow">
       <div class="meter" role="img" aria-label="Microphone level"><div class="meter-fill" id="meterFill"></div></div>
       <span class="meter-label" id="meterLabel">Microphone is off</span>
       <button class="ghost" id="testMic" type="button">Test microphone</button>
     </div>
 
-    <div class="preview" id="feed"></div>
+    <div class="feedwrap">
+      <div class="preview" id="feed" aria-label="What participants are reading"></div>
+      <button class="jump-latest" id="jumpLatest" type="button" hidden>Jump to latest</button>
+    </div>
   </section>
 
-  <aside class="side">
-    <section aria-labelledby="h-checks">
-      <h2 id="h-checks">Checks</h2>
-      <ul class="checks">
-        <li><span class="dot" id="dot-mic"></span><span>Microphone</span><span class="check-state" id="st-mic">Not tested</span></li>
-        <li><span class="dot" id="dot-net"></span><span>Internet</span><span class="check-state" id="st-net">Checking</span></li>
-        <li><span class="dot" id="dot-link"></span><span>Link to participants</span><span class="check-state" id="st-link">Connecting</span></li>
-        <li><span class="dot" id="dot-tr"></span><span>Translation</span><span class="check-state" id="st-tr">Checking</span></li>
-      </ul>
-    </section>
-
+  <aside class="side" id="side" aria-label="Invite people and session tools">
+    <button class="side-close" id="sideClose" type="button">Close</button>
     <section aria-labelledby="h-invite">
       <h2 id="h-invite">Invite people</h2>
       <div class="qr" id="qr" role="img" aria-label="QR code for the participant link"></div>
@@ -86,6 +88,12 @@
       <p class="small-note" id="reportNote" hidden></p>
     </section>
   </aside>
+
+  <div class="scrim" id="scrim"></div>
+  <nav class="dock" aria-label="More tools">
+    <button class="btn primary" id="dockInvite" type="button" aria-expanded="false" aria-controls="side">Invite people</button>
+    <button class="btn" id="dockSession" type="button" aria-controls="side">Session &amp; help</button>
+  </nav>
 </main>
 
 <script src="config.js"></script>
@@ -411,6 +419,7 @@ async function bootAdmin() {
     updateMicText();
   }
   function updateMicText() {
+    $("meterRow").hidden = running && isAndroid; // nothing to show: Android can't draw the level bar while speaking
     $("meterLabel").textContent = !micStream ? (running && isAndroid ? "Listening (no level bar on phones)" : "Microphone is off") : mic === "quiet" ? "No sound heard" : "Microphone is on";
   }
   $("testMic").addEventListener("click", async () => {
@@ -465,7 +474,9 @@ async function bootAdmin() {
   // ---------- Feed (what participants are reading) ----------
   function renderFeed() {
     const feed = $("feed");
-    const last = history.slice(-4);
+    const last = history.slice(-40);
+    const wasAtBottom = feed.scrollHeight - feed.scrollTop - feed.clientHeight < 80;
+    const prevTop = feed.scrollTop;
     feed.innerHTML = "";
     if (!last.length) {
       const p = document.createElement("p");
@@ -489,7 +500,38 @@ async function bootAdmin() {
       }
       feed.appendChild(div);
     });
+    feed.scrollTop = wasAtBottom ? feed.scrollHeight : prevTop;
+    $("jumpLatest").hidden = wasAtBottom;
   }
+  // The caption pane follows the newest line. Scroll up to re-read and it stays put;
+  // "Jump to latest" brings it back.
+  $("feed").addEventListener("scroll", () => {
+    const f = $("feed");
+    $("jumpLatest").hidden = f.scrollHeight - f.scrollTop - f.clientHeight < 80;
+  });
+  $("jumpLatest").addEventListener("click", () => {
+    const f = $("feed");
+    f.scrollTop = f.scrollHeight;
+    $("jumpLatest").hidden = true;
+  });
+
+  // ---------- Phones: invite and session tools open as a slide-up panel ----------
+  let sheetOpener = null;
+  function setSheet(open, opener, section) {
+    document.body.classList.toggle("sheet-open", open);
+    $("dockInvite").setAttribute("aria-expanded", String(open));
+    if (open) {
+      sheetOpener = opener || null;
+      $("side").scrollTop = 0;
+      if (section) $(section).scrollIntoView();
+      $("sideClose").focus();
+    } else if (sheetOpener) { sheetOpener.focus(); sheetOpener = null; }
+  }
+  $("dockInvite").addEventListener("click", (e) => setSheet(true, e.currentTarget));
+  $("dockSession").addEventListener("click", (e) => setSheet(true, e.currentTarget, "h-after"));
+  $("sideClose").addEventListener("click", () => setSheet(false));
+  $("scrim").addEventListener("click", () => setSheet(false));
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && document.body.classList.contains("sheet-open")) setSheet(false); });
 
   // ---------- Status ----------
   function setCheck(id, state, text) {
