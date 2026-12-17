@@ -53,7 +53,7 @@ The Apps Script refuses requests without a key, and stops after `DAILY_CAP` call
 
 1. Open `setpin.html` on the site and press **Make a key**.
 2. Paste the `var KEY = "...";` line into the Apps Script (replacing `var KEY = "";`), then Deploy > Manage deployments > pencil > New version > Deploy. Use the same deployment so the URL stays the same.
-3. Send the setup link to the admin. He opens it once in Chrome on his laptop. The key is saved there and removed from the address bar. Do the same on any computer you run `langtest.html` from.
+3. Send the setup link to the admin. He opens it once in Chrome on the device he will use as admin (laptop or Android phone). The key is saved there and removed from the address bar. Do the same on any computer you run `langtest.html` from.
 
 The key is not in this repository. It is visible to anyone using a computer that has it, so treat the setup link as private. If it leaks, make a new key and repeat the steps.
 

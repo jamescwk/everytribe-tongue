@@ -67,6 +67,10 @@
   if (hasOnDeviceTranslator()) {
     cfg.languages.forEach((l) => { if (!langs.some((x) => x.code === l.code)) langs.push(l); });
   }
+  // English is always offered (so a reader can go back to the speaker's words), and comes first.
+  const english = cfg.languages.find((l) => l.code === "en");
+  if (english && !langs.some((l) => l.code === "en")) langs.push(english);
+  langs.sort((x, y) => (x.code === "en" ? 0 : 1) - (y.code === "en" ? 0 : 1));
   const labelOf = (code) => (cfg.languages.find((l) => l.code === code) || {}).label || code;
 
   // Which languages this phone can translate itself (no server call, works offline).

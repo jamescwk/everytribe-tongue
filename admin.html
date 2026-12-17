@@ -10,7 +10,7 @@
 
 <header class="bar">
   <span class="wordmark">Every Tribe &amp; Tongue</span>
-  <span class="bar-note">Admin · use Google Chrome (laptop or Android phone)</span>
+  <span class="bar-note">Admin · use Chrome on a laptop or Android phone</span>
 </header>
 
 <div class="block" id="unsupported" hidden>
@@ -39,7 +39,8 @@
       <select id="lang"></select>
     </div>
 
-    <p class="hint" id="micHint">Before you start: plug in your microphone, press Test microphone, and speak. The bar should move. If it doesn't, choose the right microphone in your device's sound settings. On a phone, keep this page open on screen and don't lock the phone while speaking.</p>
+    <p class="hint" id="micHint">Before you start: plug in a microphone, press Test microphone and speak. The bar should move. If it doesn't, check your device's sound settings.</p>
+    <p class="hint" id="phoneHint" hidden>On a phone: keep this page on screen and the phone unlocked while speaking. Locking the screen or switching apps pauses the captions.</p>
 
     <button class="go" id="toggle" type="button">Start</button>
 
@@ -111,6 +112,14 @@ async function bootAdmin() {
   // On Android, the level meter and speech recognition compete for the microphone, so
   // the meter is only used for "Test microphone" and is switched off while speaking.
   const isAndroid = /Android/i.test(navigator.userAgent);
+  $("phoneHint").hidden = !isAndroid;
+  // Plain-language versions of the speech service's error codes.
+  const SPEECH_ERRORS = {
+    "audio-capture": "No working microphone was found. Check it is plugged in and not used by another app.",
+    "language-not-supported": "Chrome can't recognise speech in this language. Choose another language above.",
+    "bad-grammar": "The speech service had a problem with this language.",
+    "service-not-allowed": "Speech recognition is blocked in this browser."
+  };
   if (!SpeechRec) {
     $("app").hidden = true;
     $("unsupported").hidden = false;
@@ -523,7 +532,7 @@ async function bootAdmin() {
       text = "Chrome can't reach its speech service. Check the internet connection. It will keep trying.";
     } else if (speechError) {
       title = "Listening, with a problem";
-      text = "The speech service reported: " + speechError + ". It will keep trying.";
+      text = (SPEECH_ERRORS[speechError] || "The speech service reported: " + speechError + ".") + " It will keep trying.";
     } else if (translateIssue === "unauthorized") {
       title = "Listening, translation is off";
       text = "This computer doesn't have the translation key. Open the setup link you were sent once, then press Start again. Participants see the original text for now.";
@@ -543,7 +552,7 @@ async function bootAdmin() {
     $("micHint").hidden = running || heardSound;
     $("stateTitle").textContent = title;
     $("stateText").textContent = text;
-    $("sessionNote").textContent = history.length ? history.length + " lines this session. Saved on this device." : "Nothing recorded yet.";
+    $("sessionNote").textContent = history.length ? history.length + (history.length === 1 ? " line" : " lines") + " this session. Saved on this device." : "Nothing recorded yet.";
     renderFeed();
   }
   window.addEventListener("online", () => { log("internet back"); flush(); updateUI(); });
