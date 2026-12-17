@@ -7,7 +7,7 @@
 // KEY: a long random text that only your admin pages know. Make one on the site's setpin.html page.
 // Requests without the right key are refused, so someone who finds the URL cannot use up your quota.
 // Leave it "" and anyone with the URL can use the service.
-var KEY = "79474a42d47f8cc19927f4cc41678af9dcc069f9";
+var KEY = "";
 
 // Most translation calls allowed per day (UTC). A guess to stay under Google's free quota; verify the
 // current quota in Google's documentation. Set 0 for no cap. The count is approximate.
