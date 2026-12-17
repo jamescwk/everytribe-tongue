@@ -27,7 +27,7 @@ window.CONFIG = {
 
   // Admin PIN, stored as a fingerprint (hash), not the PIN itself. Empty means no PIN is asked.
   // To change it: open setpin.html on the site, type the new PIN, and paste the line it shows here.
-  adminPinHash: "174ae3c03947d43a818d5d703ef667de197be9ebe818135f51f8a57703f9243c",
+  adminPinHash: "",
 
   // WhatsApp number that "Report a problem" sends to, digits only with country code (for example 60123456789).
   // Leave empty and the admin chooses a contact in WhatsApp.
