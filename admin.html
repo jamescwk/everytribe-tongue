@@ -49,6 +49,21 @@
       <button class="go" id="toggle" type="button">Start</button>
     </div>
 
+    <details class="tbox" id="tbox">
+      <summary>Translation: languages and call limit for this session</summary>
+      <p class="hint" id="tcost"></p>
+      <div class="tlist" id="tlist"></div>
+      <div class="tbtns">
+        <button class="ghost" id="tAll" type="button">Choose all</button>
+        <button class="ghost" id="tNone" type="button">Clear all</button>
+      </div>
+      <div class="field">
+        <label for="tcap">Stop translating after this many calls (0 = no limit)</label>
+        <input id="tcap" type="number" min="0" step="100" inputmode="numeric">
+      </div>
+      <p class="hint">Phones still translate on their own for languages their browser supports. Those do not use these calls.</p>
+    </details>
+
     <p class="hint" id="micHint">Before you start: plug in a microphone, press Test microphone and speak. The bar should move. If it doesn't, check your device's sound settings.</p>
     <p class="hint" id="phoneHint" hidden>Keep this page on screen and the phone unlocked while speaking.</p>
 
@@ -199,6 +214,52 @@ async function bootAdmin() {
   langSel.addEventListener("change", () => saveJSON("et-speaker-lang", langSel.value));
   const speakerCode = () => langSel.selectedOptions[0].dataset.code;
 
+  // ---------- Languages to translate, and call limit, for this session ----------
+  // Chosen by the admin, remembered for this session, and sent to phones so they only offer these.
+  let tCodes = new Set(loadJSON("et-tlangs-" + sessionId, cfg.translateNow || []));
+  let tCap = Number(loadJSON("et-tcap-" + sessionId, cfg.maxTranslationCalls || 0)) || 0; // 0 = no limit
+  const sendLangs = () => { if (bus) bus.send("langs", { codes: [...tCodes] }); };
+  function saveTlangs() {
+    saveJSON("et-tlangs-" + sessionId, [...tCodes]);
+    sendLangs();
+    updateTcost();
+    updateUI();
+  }
+  function updateTcost() {
+    const n = [...tCodes].filter((c) => c !== speakerCode()).length;
+    $("tcost").textContent = !translationOn()
+      ? "Translation is off. No translation service is set up in config.js."
+      : "About " + n + " translation call" + (n === 1 ? "" : "s") + " per sentence for this speaker. Used so far: " +
+        calls + (tCap ? " of " + tCap : " (no limit)") + ".";
+  }
+  function drawTlist() {
+    const box = $("tlist");
+    box.innerHTML = "";
+    cfg.languages.forEach((l) => {
+      const row = document.createElement("label");
+      row.className = "trow";
+      const cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.checked = tCodes.has(l.code);
+      cb.addEventListener("change", () => { if (cb.checked) tCodes.add(l.code); else tCodes.delete(l.code); saveTlangs(); });
+      const name = document.createElement("span");
+      name.textContent = l.label;
+      row.append(cb, name);
+      box.appendChild(row);
+    });
+    updateTcost();
+  }
+  $("tAll").addEventListener("click", () => { tCodes = new Set(cfg.languages.map((l) => l.code)); drawTlist(); saveTlangs(); });
+  $("tNone").addEventListener("click", () => { tCodes = new Set(); drawTlist(); saveTlangs(); });
+  $("tcap").value = tCap || "";
+  $("tcap").addEventListener("change", () => {
+    tCap = Math.max(0, Math.floor(Number($("tcap").value) || 0));
+    $("tcap").value = tCap || "";
+    saveJSON("et-tcap-" + sessionId, tCap);
+    updateTcost();
+    updateUI();
+  });
+
   // ---------- State ----------
   let running = false;
   let mic = "unknown";            // unknown | ok | blocked | quiet
@@ -207,11 +268,13 @@ async function bootAdmin() {
   let consecutiveFails = 0;
   let pauseTranslateUntil = 0;
   const queue = [];               // outgoing messages waiting for a connection
-  const capReached = () => cfg.maxTranslationCalls && calls >= cfg.maxTranslationCalls;
+  const capReached = () => tCap && calls >= tCap;
   const translationOn = () => !!cfg.translateUrl;
   const pub = (h) => ({ seq: h.seq, source: h.source, sourceLang: h.sourceLang, translations: h.translations, ts: h.ts });
   // Lines still waiting on a translation that will be retried (lines that used up their retries are not counted).
   const missingCount = () => history.slice(-60).reduce((n, h) => n + ((h.missing || []).some((c) => ((h.tries || {})[c] || 0) < 6) ? 1 : 0), 0);
+
+  drawTlist();
 
   // ---------- Live channel ----------
   let bus = null;
@@ -219,6 +282,7 @@ async function bootAdmin() {
     openSessionChannel(sessionId, (st) => { linkState = st; log("link " + st); if (st === "online") flush(); updateUI(); }, signer ? { signer } : undefined).then((b) => {
       bus = b;
       bus.on("hello", onHello);
+      sendLangs();
       $("mode").textContent = b.mode === "live"
         ? "Participants scan the code or open the link. No app or account needed."
         : "Test mode: only this browser shows captions. Add the Supabase settings in config.js to go live.";
@@ -269,6 +333,7 @@ async function bootAdmin() {
     if (helloTimer) return;
     helloTimer = setTimeout(async () => {
       const from = helloSince; helloSince = null; helloTimer = null;
+      sendLangs();
       const lines = history.filter((h) => h.seq > from).slice(-40).map(pub);
       for (let i = 0; i < lines.length; i += 6) {
         await bus.send("history", { lines: lines.slice(i, i + 6) });
@@ -328,7 +393,7 @@ async function bootAdmin() {
   // built-in Translator (Firefox, iPhone, older Chrome) still get text. A phone that can
   // translate on-device prefers its own result. Other languages are left to the phone.
   function serverTargets(source) {
-    const limited = cfg.translateNow || [];
+    const limited = [...tCodes];
     return cfg.languages
       .filter((l) => l.code !== source && limited.includes(l.code))
       .map((l) => l.code);
@@ -639,9 +704,9 @@ async function bootAdmin() {
     out.push("Running: " + (running ? "yes" : "no") + "   Microphone: " + mic + "   Sound heard: " + (heardSound ? "yes" : "no"));
     out.push("Speech problem: " + (speechError || "none") + "   Speaker language: " + langSel.value);
     out.push("Waiting to send: " + queue.length);
-    out.push("Translation: " + (translationOn() ? "on" : "off") + "   Languages: " + (cfg.translateNow || []).join(", ") +
+    out.push("Translation: " + (translationOn() ? "on" : "off") + "   Languages: " + [...tCodes].join(", ") +
       "   On-device (phone translates): " + (cfg.languages.filter((l) => l.code !== "en" && onDeviceCode(l.code)).map((l) => l.code).join(", ") || "none") +
-      "   Calls used: " + calls + "/" + (cfg.maxTranslationCalls || "no limit") +
+      "   Calls used: " + calls + "/" + (tCap || "no limit") +
       "   Lines waiting: " + missingCount() + "   Failures in a row: " + consecutiveFails);
     out.push("");
     out.push("Recent events:");

@@ -34,7 +34,7 @@ function registerWorker() {
 // The admin signs every caption with a private key that never leaves the admin laptop.
 // The public half travels inside the participant link (after the # sign), so phones can check
 // that a caption really came from the admin. Someone who only has the link cannot forge one.
-const SIGNED_EVENTS = ["caption", "history", "heartbeat"];
+const SIGNED_EVENTS = ["caption", "history", "heartbeat", "langs"];
 const cryptoOk = () => !!(window.crypto && crypto.subtle);
 const b64u = {
   enc(buf) {
@@ -58,12 +58,12 @@ const importSigner = (jwk) => crypto.subtle.importKey("jwk", jwk, ECDSA, false, 
 const importVerifier = (pub) => crypto.subtle.importKey("raw", b64u.dec(pub), ECDSA, false, ["verify"]);
 const signedText = (sessionId, event, d) => new TextEncoder().encode(sessionId + "|" + event + "|" + d);
 
-const BUS_EVENTS = ["caption", "history", "hello", "heartbeat"];
+const BUS_EVENTS = ["caption", "history", "hello", "heartbeat", "langs"];
 
 // Opens the live channel for one session.
 //   auth (optional, may be a promise): { signer } on the admin side signs captions;
 //   { verifier } on the phone side drops any caption that is not signed by the admin.
-//   bus.on(event, fn)         listen for "caption", "history", "hello", "heartbeat"
+//   bus.on(event, fn)         listen for "caption", "history", "hello", "heartbeat", "langs"
 //   bus.send(event, payload)  resolves true if delivered, false if not (caller should retry)
 //   onStatus("connecting" | "online" | "offline") is called whenever the link changes.
 // With Supabase settings in config.js, messages reach every phone and the link

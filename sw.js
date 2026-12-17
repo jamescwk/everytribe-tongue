@@ -1,6 +1,6 @@
 // Saves the app's pages on each device so they still open when the connection is weak.
 // Tries the network first (so updates arrive), and falls back to the saved copy.
-const CACHE = "kinspeak-v1";
+const CACHE = "kinspeak-v2";
 const CORE = ["index.html", "admin.html", "join.html", "app.css", "config.js", "common.js", "translate.js", "vendor/qrcode.js"];
 
 self.addEventListener("install", (event) => {

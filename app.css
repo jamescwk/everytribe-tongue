@@ -93,6 +93,18 @@ body.adm { background: var(--paper); color: var(--ink); min-height: 100vh; }
 }
 .ghost:hover { border-color: var(--mist-dim); }
 
+.tbox { background: var(--night-2); border-radius: 10px; padding: 10px 14px; }
+.tbox summary { cursor: pointer; font-size: 15px; color: var(--mist); min-height: 40px; display: flex; align-items: center; }
+.tbox[open] > *:not(summary) { margin-top: 10px; }
+.tlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px 12px; }
+.trow { display: flex; align-items: center; gap: 8px; font-size: 15px; color: var(--mist); min-height: 36px; }
+.trow input { width: 20px; height: 20px; accent-color: var(--lamp); }
+.tbtns { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.tbox input[type="number"] {
+  width: 100%; min-height: 44px; padding: 0 12px; font-size: 16px;
+  background: var(--night); color: var(--mist); border: 1px solid var(--night-3); border-radius: 10px;
+}
+
 .preview {
   flex: 1; display: flex; flex-direction: column; justify-content: flex-start; gap: 14px;
   margin-top: 6px; padding-top: 22px; border-top: 1px solid var(--night-3);

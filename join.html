@@ -61,16 +61,21 @@
   // Languages on offer. Server-translated languages are the ones the admin translates
   // into; languages this browser can translate on-device (Chrome's built-in Translator)
   // are added too, so a phone can pick a language the admin never sent.
-  const serverLangs = (cfg.translateNow || []).filter((c) => c !== "en");
-  const offered = cfg.languages.filter((l) => serverLangs.includes(l.code));
-  const langs = (offered.length ? offered : cfg.languages).slice();
-  if (hasOnDeviceTranslator()) {
-    cfg.languages.forEach((l) => { if (!langs.some((x) => x.code === l.code)) langs.push(l); });
+  // Until the admin sends this session's list ("langs"), the default list in config.js is used.
+  let serverLangs = (cfg.translateNow || []).filter((c) => c !== "en");
+  let langs = [];
+  function buildLangs() {
+    const offered = cfg.languages.filter((l) => serverLangs.includes(l.code));
+    langs = offered.slice();
+    if (hasOnDeviceTranslator()) {
+      cfg.languages.forEach((l) => { if (!langs.some((x) => x.code === l.code)) langs.push(l); });
+    }
+    // English is always offered (so a reader can go back to the speaker's words), and comes first.
+    const english = cfg.languages.find((l) => l.code === "en");
+    if (english && !langs.some((l) => l.code === "en")) langs.push(english);
+    langs.sort((x, y) => (x.code === "en" ? 0 : 1) - (y.code === "en" ? 0 : 1));
   }
-  // English is always offered (so a reader can go back to the speaker's words), and comes first.
-  const english = cfg.languages.find((l) => l.code === "en");
-  if (english && !langs.some((l) => l.code === "en")) langs.push(english);
-  langs.sort((x, y) => (x.code === "en" ? 0 : 1) - (y.code === "en" ? 0 : 1));
+  buildLangs();
   const labelOf = (code) => (cfg.languages.find((l) => l.code === code) || {}).label || code;
 
   // Which languages this phone can translate itself (no server call, works offline).
@@ -390,6 +395,16 @@
   }, auth).then((b) => {
     bus = b;
     bus.on("caption", merge);
+    // The admin's chosen languages for this session. Phones offer only these (plus on-device ones).
+    bus.on("langs", (p) => {
+      if (!p || !Array.isArray(p.codes)) return;
+      serverLangs = p.codes.filter((c) => c !== "en");
+      buildLangs();
+      if (lang && !langs.some((l) => l.code === lang)) { lang = null; saveJSON("et-lang", null); }
+      drawLangList();
+      showLang();
+      redrawAll();
+    });
     bus.on("history", (p) => { if (p && Array.isArray(p.lines)) p.lines.forEach(merge); });
     bus.on("heartbeat", (p) => { speaker = { seen: true, running: !!(p && p.running), at: Date.now() }; updateStatus(); });
     askForMissed();
