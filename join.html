@@ -292,8 +292,12 @@
       if (next) stream.insertBefore(el, next[1]); else stream.appendChild(el);
       if (empty.parentNode) empty.remove();
     }
+    // A translation that replaces the waiting original fades in, so the line does not flash.
+    const arrived = el.dataset.wait === "1" && !pending;
+    el.dataset.wait = pending ? "1" : "0";
     el.classList.toggle("pending", pending);
     el.textContent = text;
+    if (arrived) { el.classList.remove("arrive"); void el.offsetWidth; el.classList.add("arrive"); }
     if (pending && lang && lang !== line.sourceLang && !line.interim) {
       const tag = document.createElement("span");
       tag.className = "tag";

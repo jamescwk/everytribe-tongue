@@ -476,18 +476,43 @@ async function bootAdmin() {
   function buildRecognizer() {
     const r = new SpeechRec();
     let doneIdx = 0; // Android Chrome can resend earlier results; publish each one once
-    r.onstart = () => { doneIdx = 0; };
+    r.onstart = () => { doneIdx = 0; chunkWords = 0; };
     r.continuous = true;
     r.interimResults = true;   // words appear on phones while the speaker is still talking
     r.lang = langSel.value;
+    // Phrase chunks: a long sentence is cut into pieces (at a comma, or every ~12 words) and each
+    // piece is published and translated as soon as it is steady, so translations keep pace
+    // instead of waiting for the whole sentence. The last two words stay back: they still change.
+    const wordsOf = (t) => t.split(/\s+/).filter(Boolean);
+    let chunkWords = 0; // words of the current sentence already published as chunks
+    const canChunk = () => !/^(zh|ja|ko|th|lo|km|my)/i.test(r.lang);
+    function cutChunk(interim) {
+      const pending = wordsOf(interim).slice(chunkWords);
+      if (pending.length < 6) return;
+      let cut = 0;
+      for (let i = pending.length - 2; i >= 4; i--) if (/[,;:.!?]$/.test(pending[i])) { cut = i + 1; break; }
+      if (!cut && pending.length >= 12) cut = pending.length - 2;
+      if (!cut) return;
+      publish(pending.slice(0, cut).join(" "));
+      chunkWords += cut;
+    }
     r.onresult = (event) => {
       speechError = "";
       let interim = "";
       for (let i = Math.max(event.resultIndex, doneIdx); i < event.results.length; i++) {
-        if (event.results[i].isFinal) { doneIdx = i + 1; interim = ""; publish(event.results[i][0].transcript.trim()); }
-        else interim = event.results[i][0].transcript.trim();
+        if (event.results[i].isFinal) {
+          doneIdx = i + 1; interim = "";
+          let text = event.results[i][0].transcript.trim();
+          if (chunkWords) text = wordsOf(text).slice(chunkWords).join(" "); // only what was not yet sent
+          chunkWords = 0;
+          publish(text);
+        } else interim = event.results[i][0].transcript.trim();
       }
-      if (interim && running) liveUpdate(interim);
+      if (interim && running) {
+        if (canChunk()) cutChunk(interim);
+        const rest = canChunk() ? wordsOf(interim).slice(chunkWords).join(" ") : interim;
+        if (rest) liveUpdate(rest);
+      }
       updateUI();
     };
     r.onerror = (e) => {

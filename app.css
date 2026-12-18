@@ -457,3 +457,9 @@ body.adm-one .side #mode:empty, body.adm-one .side #reportNote:empty { display: 
 
 /* Participant empty state illustration */
 .empty::before { content: ""; display: block; width: 84px; height: 84px; margin: 0 auto 14px; background: url(images/mark.svg) center/contain no-repeat; }
+
+/* Smooth hand-over from the original text to its translation */
+.line.arrive { animation: arrive .45s ease-out; }
+@keyframes arrive { from { opacity: 0; transform: translateY(4px); } to { transform: none; } }
+.line .tag { min-height: 1.2em; }
+@media (prefers-reduced-motion: reduce) { .line.arrive { animation: none; } }
