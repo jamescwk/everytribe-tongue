@@ -66,6 +66,18 @@
       <button class="go" id="toggle" type="button">Start</button>
     </div>
 
+    <details class="tbox vbox" id="vbox" open>
+      <summary>Bible verse on phones</summary>
+      <p class="hint">When the speaker says a verse, a suggestion appears here. Tap it to show the reference on every phone. You can also type one.</p>
+      <div class="vsug" id="vSug" aria-live="polite"></div>
+      <div class="vrow">
+        <input id="vIn" type="text" placeholder="For example: John 3:16" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <button class="ghost" id="vShow" type="button">Show on phones</button>
+        <button class="ghost" id="vHide" type="button">Hide</button>
+      </div>
+      <p class="hint" id="vNow" aria-live="polite">Nothing is showing on phones.</p>
+    </details>
+
     <details class="tbox" id="tbox">
       <summary>Translation: languages and call limit for this session</summary>
       <p class="hint" id="tcost"></p>
@@ -136,6 +148,7 @@
 <script src="vendor/qrcode.js"></script>
 <script src="common.js"></script>
 <script src="translate.js"></script>
+<script src="bible.js"></script>
 <script>
 async function bootAdmin() {
   const cfg = window.CONFIG;
@@ -382,6 +395,7 @@ async function bootAdmin() {
     helloTimer = setTimeout(async () => {
       const from = helloSince; helloSince = null; helloTimer = null;
       sendLangs();
+      sendVerse();
       const lines = history.filter((h) => h.seq > from).slice(-40).map(pub);
       for (let i = 0; i < lines.length; i += 6) {
         await bus.send("history", { lines: lines.slice(i, i + 6) });
@@ -400,6 +414,67 @@ async function bootAdmin() {
       enqueue("caption", pub(item), "c" + item.seq);
     }, 250));
   }
+
+
+  // ---------- Bible verse reference ----------
+  // The speaker says a verse; the admin taps once; phones show the reference in their language.
+  const VERSE_MINUTES = 4;
+  let verse = null; // { b, c, v, v2, until }
+  let suggestions = []; // { ref, at }
+  const refKey = (r) => [r.b, r.c, r.v, r.v2].join(":");
+  const refText = (r) => Bible.formatRef(r, speakerCode()) || Bible.formatRef(r, "en");
+  const sendVerse = () => {
+    if (!bus) return;
+    if (verse && verse.until > Date.now()) bus.send("verse", { b: verse.b, c: verse.c, v: verse.v, v2: verse.v2, secs: Math.round((verse.until - Date.now()) / 1000) });
+    else bus.send("verse", { clear: true });
+  };
+  function drawVerse() {
+    const sug = $("vSug");
+    suggestions = suggestions.filter((s) => Date.now() - s.at < 5 * 60000).slice(-4);
+    sug.textContent = "";
+    suggestions.slice().reverse().forEach((s) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "vchip";
+      btn.textContent = refText(s.ref);
+      btn.title = "Show on phones";
+      btn.addEventListener("click", () => showVerse(s.ref));
+      sug.appendChild(btn);
+    });
+    const live = verse && verse.until > Date.now();
+    $("vNow").textContent = live ? "Showing on phones: " + refText(verse) + ". It hides by itself after a few minutes." : "Nothing is showing on phones.";
+  }
+  function showVerse(ref) {
+    verse = Object.assign({}, ref, { until: Date.now() + VERSE_MINUTES * 60000 });
+    suggestions = suggestions.filter((s) => refKey(s.ref) !== refKey(ref));
+    sendVerse(); drawVerse();
+  }
+  function noticeVerses(text) {
+    Bible.findRefs(text, speakerCode()).forEach((ref) => {
+      suggestions = suggestions.filter((s) => refKey(s.ref) !== refKey(ref));
+      suggestions.push({ ref, at: Date.now() });
+    });
+    drawVerse();
+  }
+  function typedRef() {
+    const t = $("vIn").value.trim();
+    if (!t) return null;
+    for (const code of [speakerCode(), "en", ...Bible.languages]) {
+      const r = Bible.findRefs(t, code)[0];
+      if (r) return r;
+    }
+    return null;
+  }
+  $("vIn").addEventListener("input", () => {
+    const r = typedRef();
+    $("vShow").disabled = !r;
+    $("vShow").textContent = r ? "Show " + refText(r) : "Show on phones";
+  });
+  $("vIn").addEventListener("keydown", (e) => { if (e.key === "Enter") $("vShow").click(); });
+  $("vShow").addEventListener("click", () => { const r = typedRef(); if (r) { showVerse(r); $("vIn").value = ""; $("vShow").textContent = "Show on phones"; $("vShow").disabled = true; } });
+  $("vHide").addEventListener("click", () => { verse = null; sendVerse(); drawVerse(); });
+  $("vShow").disabled = true;
+  setInterval(() => { if (verse && verse.until <= Date.now()) { verse = null; sendVerse(); } drawVerse(); }, 5000);
 
   // ---------- Translation with retry ----------
   async function translateLang(item, code) {
@@ -457,6 +532,7 @@ async function bootAdmin() {
   function publish(text) {
     if (!text) return;
     const source = speakerCode();
+    noticeVerses(text);
     const num = liveSeq || ++seq;
     liveSeq = 0;
     // A waiting interim update must not overwrite the final text.

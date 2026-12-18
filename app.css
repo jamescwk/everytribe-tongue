@@ -463,3 +463,13 @@ body.adm-one .side #mode:empty, body.adm-one .side #reportNote:empty { display: 
 @keyframes arrive { from { opacity: 0; transform: translateY(4px); } to { transform: none; } }
 .line .tag { min-height: 1.2em; }
 @media (prefers-reduced-motion: reduce) { .line.arrive { animation: none; } }
+
+/* Bible verse: admin panel and the card on phones */
+.vbox .vsug { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; min-height: 4px; }
+.vchip { padding: 8px 14px; border: 1px solid var(--lamp, #D9A441); border-radius: 999px; background: rgba(217,164,65,.14); color: inherit; font: inherit; font-weight: 650; cursor: pointer; }
+.vchip:hover { background: var(--lamp, #D9A441); color: #1E2A4A; }
+.vrow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.vrow input { flex: 1 1 180px; min-width: 0; padding: 11px 14px; border-radius: 12px; border: 1px solid var(--rule, #E6DCCB); background: rgba(255,255,255,.08); color: inherit; font: inherit; }
+.vrow button:disabled { opacity: .5; cursor: default; }
+.verse { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 9px 14px; background: var(--lamp, #D9A441); color: #1E2A4A; font-weight: 650; font-size: 1.05rem; }
+.verse[hidden] { display: none; }
