@@ -471,5 +471,18 @@ body.adm-one .side #mode:empty, body.adm-one .side #reportNote:empty { display: 
 .vrow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .vrow input { flex: 1 1 180px; min-width: 0; padding: 11px 14px; border-radius: 12px; border: 1px solid var(--rule, #E6DCCB); background: rgba(255,255,255,.08); color: inherit; font: inherit; }
 .vrow button:disabled { opacity: .5; cursor: default; }
-.verse { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 9px 14px; background: var(--lamp, #D9A441); color: #1E2A4A; font-weight: 650; font-size: 1.05rem; }
+.verse { background: var(--lamp, #D9A441); color: #1E2A4A; }
 .verse[hidden] { display: none; }
+.verse-bar { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 9px 14px; font-weight: 650; font-size: 1.05rem; }
+.verse-bar.flash { animation: vflash 1.6s ease-out; }
+@keyframes vflash { 0% { background: #fff3cf; } 100% { background: transparent; } }
+.verse-more { margin-left: 6px; padding: 4px 12px; border-radius: 999px; border: 1.5px solid #1E2A4A; background: transparent; color: inherit; font: inherit; font-size: .85rem; font-weight: 650; cursor: pointer; }
+.verse-list { list-style: none; margin: 0; padding: 4px 14px 12px; max-height: 38vh; overflow-y: auto; background: rgba(255,255,255,.35); }
+.verse-list[hidden] { display: none; }
+.verse-list li { padding: 8px 2px; border-top: 1px solid rgba(30,42,74,.18); font-size: 1.05rem; text-align: center; }
+.verse-list li:first-child { border-top: 0; font-weight: 700; }
+.vlist { list-style: none; margin: 10px 0 8px; padding: 0; max-height: 160px; overflow-y: auto; }
+.vlist li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; border-radius: 10px; background: rgba(255,255,255,.07); margin-bottom: 4px; }
+.vx { border: 0; background: transparent; color: inherit; font-size: 1.2rem; line-height: 1; padding: 2px 8px; cursor: pointer; opacity: .75; }
+.vx:hover { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .verse-bar.flash { animation: none; } }

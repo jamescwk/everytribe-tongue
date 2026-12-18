@@ -41,9 +41,13 @@
       <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M16 11.5A6.5 6.5 0 0 1 8.5 4 6.5 6.5 0 1 0 16 11.5z" fill="currentColor"/></svg>
     </button>
   </div>
-  <div class="verse" id="verse" hidden role="status">
-    <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 4.5C5.5 3.5 8 3.7 10 5c2-1.3 4.5-1.5 7-.5v10.5c-2.5-1-5-.8-7 .5-2-1.3-4.5-1.5-7-.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M10 5v10.5" stroke="currentColor" stroke-width="1.6"/></svg>
-    <span id="verseText"></span>
+  <div class="verse" id="verse" hidden>
+    <div class="verse-bar" role="status">
+      <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 4.5C5.5 3.5 8 3.7 10 5c2-1.3 4.5-1.5 7-.5v10.5c-2.5-1-5-.8-7 .5-2-1.3-4.5-1.5-7-.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M10 5v10.5" stroke="currentColor" stroke-width="1.6"/></svg>
+      <span id="verseText"></span>
+      <button class="verse-more" id="verseMore" type="button" aria-expanded="false" aria-controls="verseList" hidden></button>
+    </div>
+    <ol class="verse-list" id="verseList" hidden></ol>
   </div>
 </header>
 
@@ -182,15 +186,28 @@
   $("langBtn").addEventListener("click", () => { openSheet(); probeOnDevice(); });
   function showLang() { $("langLabel").textContent = lang ? labelOf(lang) : "Choose language"; renderVerse(); }
 
-  // ---------- Bible verse the speaker is reading (reference only) ----------
-  let verse = null; // { b, c, v, v2, until }
+  // ---------- Bible verses the speaker has mentioned (reference only) ----------
+  // The admin sends the whole list each time; the phone keeps it for the session so it can be opened any time.
+  const VKEY = "et-verses-" + sessionId;
+  let verses = (loadJSON(VKEY, []) || []).map((r) => Bible.clean(r)).filter(Boolean); // oldest first
+  let verseOpen = false;
   function renderVerse() {
     const box = $("verse");
-    const live = verse && verse.until > Date.now();
-    box.hidden = !live;
-    if (live) $("verseText").textContent = Bible.formatRef(verse, lang || "en");
+    box.hidden = !verses.length;
+    if (!verses.length) return;
+    const name = (r) => Bible.formatRef(r, lang || "en");
+    $("verseText").textContent = name(verses[verses.length - 1]);
+    const more = $("verseMore");
+    more.hidden = verses.length < 2;
+    more.textContent = (verseOpen ? "Hide" : "All") + " (" + verses.length + ")";
+    more.setAttribute("aria-expanded", String(verseOpen));
+    const list = $("verseList");
+    list.hidden = !(verseOpen && verses.length > 1);
+    list.textContent = "";
+    verses.slice().reverse().forEach((r) => { const li = document.createElement("li"); li.textContent = name(r); list.appendChild(li); });
   }
-  setInterval(renderVerse, 5000);
+  renderVerse();
+  $("verseMore").addEventListener("click", () => { verseOpen = !verseOpen; renderVerse(); });
 
   // ---------- Lines (saved on this phone) ----------
   const LKEY = "et-lines-" + sessionId;
@@ -445,9 +462,13 @@
       redrawAll();
     });
     bus.on("verse", (p) => {
-      const r = p && !p.clear ? Bible.clean(p) : null;
-      verse = r ? Object.assign(r, { until: Date.now() + Math.max(0, Math.min(600, p.secs | 0)) * 1000 }) : null;
+      if (!p || !Array.isArray(p.list)) return;
+      const next = p.list.slice(-100).map((a) => Array.isArray(a) ? Bible.clean({ b: a[0], c: a[1], v: a[2], v2: a[3] }) : null).filter(Boolean);
+      const grew = next.length > verses.length;
+      verses = next;
+      saveJSON(VKEY, verses);
       renderVerse();
+      if (grew) { const bar = document.querySelector(".verse-bar"); bar.classList.remove("flash"); void bar.offsetWidth; bar.classList.add("flash"); }
     });
     bus.on("history", (p) => { if (p && Array.isArray(p.lines)) p.lines.forEach(merge); });
     bus.on("heartbeat", (p) => { speaker = { seen: true, running: !!(p && p.running), at: Date.now() }; updateStatus(); });

@@ -67,15 +67,16 @@
     </div>
 
     <details class="tbox vbox" id="vbox" open>
-      <summary>Bible verse on phones</summary>
-      <p class="hint">When the speaker says a verse, a suggestion appears here. Tap it to show the reference on every phone. You can also type one.</p>
+      <summary>Bible verses for the audience</summary>
+      <p class="hint">When the speaker says a verse, a suggestion appears here. Tap it to add it to the list every phone keeps for the whole session. You can also type one.</p>
       <div class="vsug" id="vSug" aria-live="polite"></div>
       <div class="vrow">
         <input id="vIn" type="text" placeholder="For example: John 3:16" autocomplete="off" autocapitalize="off" spellcheck="false">
-        <button class="ghost" id="vShow" type="button">Show on phones</button>
-        <button class="ghost" id="vHide" type="button">Hide</button>
+        <button class="ghost" id="vShow" type="button">Add to phones</button>
       </div>
-      <p class="hint" id="vNow" aria-live="polite">Nothing is showing on phones.</p>
+      <p class="hint" id="vNow" aria-live="polite">No verses on phones yet.</p>
+      <ol class="vlist" id="vList"></ol>
+      <button class="ghost" id="vHide" type="button" hidden>Clear all</button>
     </details>
 
     <details class="tbox" id="tbox">
@@ -417,38 +418,51 @@ async function bootAdmin() {
   }
 
 
-  // ---------- Bible verse reference ----------
-  // The speaker says a verse; the admin taps once; phones show the reference in their language.
-  const VERSE_MINUTES = 4;
-  let verse = null; // { b, c, v, v2, until }
+  // ---------- Bible verses for the audience ----------
+  // The speaker says a verse; the admin taps once; every phone adds it to a list it keeps for the whole
+  // session, with the book name in the listener's language. Reference only, no Bible text.
+  const VKEY = "et-verses-" + sessionId;
+  let verses = (loadJSON(VKEY, []) || []).map((r) => Bible.clean(r)).filter(Boolean).slice(-100); // oldest first
   let suggestions = []; // { ref, at }
   const refKey = (r) => [r.b, r.c, r.v, r.v2].join(":");
   const refText = (r) => Bible.formatRef(r, speakerCode()) || Bible.formatRef(r, "en");
-  const sendVerse = () => {
-    if (!bus) return;
-    if (verse && verse.until > Date.now()) bus.send("verse", { b: verse.b, c: verse.c, v: verse.v, v2: verse.v2, secs: Math.round((verse.until - Date.now()) / 1000) });
-    else bus.send("verse", { clear: true });
-  };
+  const sendVerse = () => { if (bus) bus.send("verse", { list: verses.map((r) => [r.b, r.c, r.v, r.v2]) }); };
   function drawVerse() {
     const sug = $("vSug");
-    suggestions = suggestions.filter((s) => Date.now() - s.at < 5 * 60000).slice(-4);
+    const shown = new Set(verses.map(refKey));
+    suggestions = suggestions.filter((s) => Date.now() - s.at < 5 * 60000 && !shown.has(refKey(s.ref))).slice(-4);
     sug.textContent = "";
     suggestions.slice().reverse().forEach((s) => {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "vchip";
-      btn.textContent = refText(s.ref);
-      btn.title = "Show on phones";
+      btn.textContent = "+ " + refText(s.ref);
+      btn.title = "Add to the phones' verse list";
       btn.addEventListener("click", () => showVerse(s.ref));
       sug.appendChild(btn);
     });
-    const live = verse && verse.until > Date.now();
-    $("vNow").textContent = live ? "Showing on phones: " + refText(verse) + ". It hides by itself after a few minutes." : "Nothing is showing on phones.";
+    const list = $("vList");
+    list.textContent = "";
+    verses.slice().reverse().forEach((r) => {
+      const li = document.createElement("li");
+      const t = document.createElement("span");
+      t.textContent = refText(r);
+      const x = document.createElement("button");
+      x.type = "button"; x.className = "vx"; x.textContent = "\u00d7";
+      x.setAttribute("aria-label", "Remove " + refText(r));
+      x.addEventListener("click", () => { verses = verses.filter((v) => refKey(v) !== refKey(r)); saveVerses(); });
+      li.append(t, x);
+      list.appendChild(li);
+    });
+    $("vNow").textContent = verses.length ? verses.length + (verses.length === 1 ? " verse" : " verses") + " on phones (newest first). Remove one with \u00d7 if it was a mistake." : "No verses on phones yet.";
+    $("vHide").hidden = !verses.length;
   }
+  function saveVerses() { saveJSON(VKEY, verses); sendVerse(); drawVerse(); }
   function showVerse(ref) {
-    verse = Object.assign({}, ref, { until: Date.now() + VERSE_MINUTES * 60000 });
-    suggestions = suggestions.filter((s) => refKey(s.ref) !== refKey(ref));
-    sendVerse(); drawVerse();
+    verses = verses.filter((v) => refKey(v) !== refKey(ref));
+    verses.push({ b: ref.b, c: ref.c, v: ref.v, v2: ref.v2 });
+    verses = verses.slice(-100);
+    saveVerses();
   }
   function noticeVerses(text) {
     Bible.findRefs(text, speakerCode()).forEach((ref) => {
@@ -469,13 +483,13 @@ async function bootAdmin() {
   $("vIn").addEventListener("input", () => {
     const r = typedRef();
     $("vShow").disabled = !r;
-    $("vShow").textContent = r ? "Show " + refText(r) : "Show on phones";
+    $("vShow").textContent = r ? "Add " + refText(r) : "Add to phones";
   });
   $("vIn").addEventListener("keydown", (e) => { if (e.key === "Enter") $("vShow").click(); });
-  $("vShow").addEventListener("click", () => { const r = typedRef(); if (r) { showVerse(r); $("vIn").value = ""; $("vShow").textContent = "Show on phones"; $("vShow").disabled = true; } });
-  $("vHide").addEventListener("click", () => { verse = null; sendVerse(); drawVerse(); });
+  $("vShow").addEventListener("click", () => { const r = typedRef(); if (r) { showVerse(r); $("vIn").value = ""; $("vShow").textContent = "Add to phones"; $("vShow").disabled = true; } });
+  $("vHide").addEventListener("click", () => { if (confirm("Remove all verses from every phone?")) { verses = []; saveVerses(); } });
   $("vShow").disabled = true;
-  setInterval(() => { if (verse && verse.until <= Date.now()) { verse = null; sendVerse(); } drawVerse(); }, 5000);
+  drawVerse();
 
   // ---------- Translation with retry ----------
   async function translateLang(item, code) {
