@@ -61,7 +61,7 @@
   /* Benefits */
   .section { padding: 88px 0; }
   .section.white { background: #fff; }
-  .section.dark { background: var(--night); }
+  .section.dark { background-color: var(--night); }
   .section.dark h2, .section.dark h3 { color: #fff; }
   .section.dark p { color: #D9DEE9; }
   .section-head { max-width: 760px; margin-bottom: 44px; }
@@ -84,7 +84,12 @@
   .step p { margin-top: 10px; font-size: 15px; }
 
   /* Call to action */
-  .cta { background: var(--terra); color: #fff; padding: 88px 0; }
+  .showcase { padding: 64px 0; }
+  .show-grid { display: grid; grid-template-columns: 1.1fr 1fr; gap: 48px; align-items: center; }
+  .show-grid img { width: 100%; height: auto; border-radius: 28px; box-shadow: 0 18px 40px rgba(30,42,74,.12); }
+  @media (max-width: 820px) { .show-grid { grid-template-columns: 1fr; } }
+  .section.dark, .cta { background-image: url(images/pattern.svg); background-size: 160px; }
+  .cta { background-color: var(--terra); color: #fff; padding: 88px 0; }
   .cta h2 { color: #fff; font-size: clamp(34px, 5vw, 54px); max-width: 16em; }
   .cta p { margin-top: 18px; font-size: 19px; max-width: 34em; color: #FBE7DC; }
   .cta .actions { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 32px; }
@@ -179,6 +184,17 @@
       <span class="chip" style="top:56%;left:-6%;background:var(--blue)">Shalom</span>
       <span class="chip" style="top:56%;right:-6%;background:var(--gold);color:var(--night)">Karibu</span>
       <span class="chip" style="bottom:2%;left:50%;transform:translateX(-50%);background:var(--sage)">Namaste</span>
+    </div>
+  </div>
+</section>
+
+<section class="section showcase" id="room">
+  <div class="wrap show-grid">
+    <img src="images/room.svg" width="640" height="440" alt="A speaker at a lectern while four listeners read the same words in English, Mandarin, Vietnamese and Filipino" loading="lazy">
+    <div>
+      <p class="eyebrow">One voice, every language</p>
+      <h2>The speaker speaks once. Each listener reads their own.</h2>
+      <p style="margin-top:18px;font-size:18px;">Captions appear on every phone while the speaker is still talking, then arrive in the language each person chose.</p>
     </div>
   </div>
 </section>

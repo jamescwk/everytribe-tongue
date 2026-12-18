@@ -21,7 +21,7 @@ window.CONFIG = {
 
   // Message pacing for the free live link (Supabase free plan: 100 messages per second, unverified how counted).
   // Minimum gap between messages the admin sends, in milliseconds.
-  sendSpacingMs: 800,
+  sendSpacingMs: 300,
   // How often the admin page tells phones "the speaker is here", in seconds.
   heartbeatSeconds: 15,
 

@@ -427,6 +427,23 @@ body.adm-one .side .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8p
 body.adm-one .side .row .btn { flex: none; min-height: 44px; border-radius: 12px; font-size: 15px; }
 body.adm-one #report { grid-column: 1 / -1; }
 body.adm-one .side .row.single { display: block; margin-top: 10px; }
+
+/* Logo colour follows the page: Night Ink on light pages, cream on the dark participant page */
+.brand { color: var(--night); }
+body.reader .brand { color: var(--mist); }
+body.reader[data-theme="light"] .brand { color: var(--night); }
+body.reader .brand .wordmark { color: inherit; }
+.rbar .brand { gap: 9px; }
+.rbar .brand .wordmark { font-size: 22px; }
+.rbar .brand svg { width: 34px; height: 34px; }
+
+/* Translation test results (admin) */
+.tresults { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
+.tresults li { font-size: 14px; line-height: 1.4; padding: 8px 12px; border-radius: 10px; background: rgba(250, 246, 238, .07); color: var(--mist); border-left: 3px solid var(--night-3); overflow-wrap: anywhere; }
+.tresults li[data-state="ok"] { border-left-color: var(--signal); }
+.tresults li[data-state="bad"] { border-left-color: var(--alert); }
+.tresults li[data-state="warn"] { border-left-color: var(--lamp); }
+.tresults li[data-state="idle"] { color: var(--mist-dim); }
 body.adm-one .small-note { color: var(--ink-dim); }
 body.adm-one .side #mode:empty, body.adm-one .side #reportNote:empty { display: none; }
 
@@ -437,3 +454,6 @@ body.adm-one .side #mode:empty, body.adm-one .side #reportNote:empty { display: 
   body.adm-one .side section { box-shadow: none; }
   body.adm-one .stage { padding: 18px; }
 }
+
+/* Participant empty state illustration */
+.empty::before { content: ""; display: block; width: 84px; height: 84px; margin: 0 auto 14px; background: url(images/mark.svg) center/contain no-repeat; }

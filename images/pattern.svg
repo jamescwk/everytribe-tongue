@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160">
+  <g fill="none" stroke="#FFFFFF" stroke-opacity=".14" stroke-width="2.5" stroke-linecap="round">
+    <circle cx="80" cy="80" r="30" stroke-dasharray="34 200"/>
+    <circle cx="80" cy="80" r="50" stroke-dasharray="58 260" transform="rotate(40 80 80)"/>
+    <circle cx="80" cy="80" r="70" stroke-dasharray="90 350" transform="rotate(-20 80 80)"/>
+  </g>
+</svg>

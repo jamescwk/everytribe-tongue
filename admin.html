@@ -73,7 +73,9 @@
       <div class="tbtns">
         <button class="ghost" id="tAll" type="button">Choose all</button>
         <button class="ghost" id="tNone" type="button">Clear all</button>
+        <button class="ghost" id="tTest" type="button">Test translations</button>
       </div>
+      <ul class="tresults" id="tResults" aria-live="polite"></ul>
       <div class="field">
         <label for="tcap">Stop translating after this many calls (0 = no limit)</label>
         <input id="tcap" type="number" min="0" step="100" inputmode="numeric">
@@ -270,6 +272,33 @@ async function bootAdmin() {
   }
   $("tAll").addEventListener("click", () => { tCodes = new Set(cfg.languages.map((l) => l.code)); drawTlist(); saveTlangs(); });
   $("tNone").addEventListener("click", () => { tCodes = new Set(); drawTlist(); saveTlangs(); });
+
+  // Sends one sample sentence to every ticked language and shows what came back, or why not.
+  $("tTest").addEventListener("click", async () => {
+    const out = $("tResults");
+    const name = (code) => (cfg.languages.find((l) => l.code === code) || {}).label || code;
+    out.innerHTML = "";
+    const add = (text, state) => { const li = document.createElement("li"); li.textContent = text; li.dataset.state = state; out.appendChild(li); return li; };
+    if (!translationOn()) { add("Translation is off: config.js has no translateUrl.", "bad"); return; }
+    const source = speakerCode();
+    const codes = [...tCodes].filter((c) => c !== source);
+    if (!codes.length) { add("Tick at least one language above, then test again.", "warn"); return; }
+    const sample = "Good morning, welcome everyone.";
+    for (const code of codes) {
+      const li = add(name(code) + ": testing…", "idle");
+      try {
+        const t = await translateOnce(sample, code, source, 12000);
+        li.textContent = name(code) + ": " + (t || "(empty reply from the service)");
+        li.dataset.state = t ? "ok" : "bad";
+      } catch (e) {
+        const why = translateIssue === "unauthorized" ? "key missing or wrong (open the setup link)"
+          : translateIssue === "limit" ? "daily limit reached"
+          : "no reply: " + (e && e.message ? e.message : "unknown error");
+        li.textContent = name(code) + ": failed, " + why;
+        li.dataset.state = "bad";
+      }
+    }
+  });
   $("tcap").value = tCap || "";
   $("tcap").addEventListener("change", () => {
     tCap = Math.max(0, Math.floor(Number($("tcap").value) || 0));
@@ -338,7 +367,7 @@ async function bootAdmin() {
     queue.push({ event, payload, key });
     flush();
   }
-  setInterval(flush, 3000);
+  setInterval(flush, 500);
 
   // Heartbeat tells phones the speaker is here, even in quiet moments.
   function beat() { if (bus) bus.send("heartbeat", { running, seq, t: Date.now() }); }
@@ -369,7 +398,7 @@ async function bootAdmin() {
     updateTimers.set(item.seq, setTimeout(() => {
       updateTimers.delete(item.seq);
       enqueue("caption", pub(item), "c" + item.seq);
-    }, 1200));
+    }, 250));
   }
 
   // ---------- Translation with retry ----------
@@ -417,11 +446,23 @@ async function bootAdmin() {
       .filter((l) => l.code !== source && limited.includes(l.code))
       .map((l) => l.code);
   }
+  // The sentence being spoken right now. Words go to phones as they are recognised (no waiting
+  // for a pause); the final sentence reuses the same number, so phones replace the words in place.
+  let liveSeq = 0;
+  function liveUpdate(text) {
+    if (!text) return;
+    if (!liveSeq) liveSeq = ++seq;
+    enqueue("caption", { seq: liveSeq, source: text, sourceLang: speakerCode(), translations: {}, ts: Date.now(), interim: true }, "live");
+  }
   function publish(text) {
     if (!text) return;
     const source = speakerCode();
+    const num = liveSeq || ++seq;
+    liveSeq = 0;
+    // A waiting interim update must not overwrite the final text.
+    for (let i = queue.length - 1; i >= 0; i--) if (queue[i].key === "live") queue.splice(i, 1);
     const targets = translationOn() ? serverTargets(source) : [];
-    const item = { seq: ++seq, source: text, sourceLang: source, translations: {}, ts: Date.now(), missing: targets, tries: {} };
+    const item = { seq: num, source: text, sourceLang: source, translations: {}, ts: Date.now(), missing: targets, tries: {} };
     history.push(item);
     persist();
     enqueue("caption", pub(item), "c" + item.seq);
@@ -437,13 +478,16 @@ async function bootAdmin() {
     let doneIdx = 0; // Android Chrome can resend earlier results; publish each one once
     r.onstart = () => { doneIdx = 0; };
     r.continuous = true;
-    r.interimResults = false;
+    r.interimResults = true;   // words appear on phones while the speaker is still talking
     r.lang = langSel.value;
     r.onresult = (event) => {
       speechError = "";
+      let interim = "";
       for (let i = Math.max(event.resultIndex, doneIdx); i < event.results.length; i++) {
-        if (event.results[i].isFinal) { doneIdx = i + 1; publish(event.results[i][0].transcript.trim()); }
+        if (event.results[i].isFinal) { doneIdx = i + 1; interim = ""; publish(event.results[i][0].transcript.trim()); }
+        else interim = event.results[i][0].transcript.trim();
       }
+      if (interim && running) liveUpdate(interim);
       updateUI();
     };
     r.onerror = (e) => {

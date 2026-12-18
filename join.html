@@ -14,7 +14,20 @@
 
 <header class="rbar">
   <div class="rbar-top">
-    <span class="wordmark">Kinspeak</span>
+    <a class="brand" href="index.html" aria-label="Kinspeak home">
+      <svg viewBox="0 0 100 100" aria-hidden="true">
+        <g fill="none" stroke-width="10" stroke-linecap="round">
+          <circle cx="50" cy="50" r="38" stroke="currentColor" stroke-dasharray="32 400" transform="rotate(-88 50 50)"/>
+          <circle cx="50" cy="50" r="38" stroke="#C4572E" stroke-dasharray="32 400" transform="rotate(-28 50 50)"/>
+          <circle cx="50" cy="50" r="38" stroke="#D9A441" stroke-dasharray="32 400" transform="rotate(32 50 50)"/>
+          <circle cx="50" cy="50" r="38" stroke="#6E8B6B" stroke-dasharray="32 400" transform="rotate(92 50 50)"/>
+          <circle cx="50" cy="50" r="38" stroke="#3F5E8C" stroke-dasharray="32 400" transform="rotate(152 50 50)"/>
+          <circle cx="50" cy="50" r="38" stroke="#B57A4E" stroke-dasharray="32 400" transform="rotate(212 50 50)"/>
+        </g>
+        <circle cx="50" cy="50" r="10" fill="#D9A441"/>
+      </svg>
+      <span class="wordmark">Kinspeak</span>
+    </a>
     <span class="chip" id="chip" data-state="wait" role="status">Connecting</span>
   </div>
   <div class="tools">
@@ -71,7 +84,8 @@
     const offered = cfg.languages.filter((l) => serverLangs.includes(l.code));
     langs = offered.slice();
     if (hasOnDeviceTranslator()) {
-      cfg.languages.forEach((l) => { if (!langs.some((x) => x.code === l.code)) langs.push(l); });
+      // Only languages this phone can translate itself (Chrome's built-in list).
+      cfg.languages.forEach((l) => { if (!langs.some((x) => x.code === l.code) && onDeviceCode(l.code)) langs.push(l); });
     }
     // English is always offered (so a reader can go back to the speaker's words), and comes first.
     const english = cfg.languages.find((l) => l.code === "en");
@@ -232,7 +246,8 @@
     if (!localWanted()) return;
     const code = lang;
     const todo = [...lines.values()]
-      .filter((l) => l.seq && l.source && !localTr.has(l.seq) && !localBusy.has(l.seq))
+      // The built-in translator only understands English, so only English speech is translated here.
+      .filter((l) => l.seq && l.source && l.sourceLang === "en" && !l.interim && !localTr.has(l.seq) && !localBusy.has(l.seq))
       .sort((a, b) => a.seq - b.seq);
     if (!todo.length) return;
     todo.forEach((l) => {
@@ -279,7 +294,7 @@
     }
     el.classList.toggle("pending", pending);
     el.textContent = text;
-    if (pending && lang && lang !== line.sourceLang) {
+    if (pending && lang && lang !== line.sourceLang && !line.interim) {
       const tag = document.createElement("span");
       tag.className = "tag";
       if (needsTap) {
@@ -319,6 +334,7 @@
       seq: msg.seq,
       source: msg.source,
       sourceLang: msg.sourceLang || prev.sourceLang,
+      interim: !!msg.interim,
       translations: Object.assign({}, prev.translations, msg.translations || {})
     });
     paintLine(lines.get(msg.seq));

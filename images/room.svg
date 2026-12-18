@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 440" role="img" aria-labelledby="t d">
+  <title id="t">A speaker at a lectern, with listeners reading captions in their own languages</title>
+  <desc id="d">Illustration of one speaker and four listeners. Each listener reads the same message in a different language.</desc>
+  <rect width="640" height="440" rx="28" fill="#F3EBDD"/>
+  <circle cx="540" cy="70" r="74" fill="#D9A441" opacity=".18"/>
+  <g fill="none" stroke="#1E2A4A" stroke-opacity=".12" stroke-width="3" stroke-linecap="round">
+    <circle cx="70" cy="70" r="26" stroke-dasharray="40 200"/>
+    <circle cx="70" cy="70" r="42" stroke-dasharray="60 300"/>
+  </g>
+  <ellipse cx="320" cy="402" rx="300" ry="24" fill="#E6DCCB"/>
+
+  <!-- Speaker -->
+  <path d="M296 252 C294 214 346 214 344 252 Z" fill="#C4572E"/>
+  <circle cx="320" cy="190" r="23" fill="#8A5A3C"/>
+  <path d="M297 186 Q320 156 343 186 Q334 170 320 170 Q305 170 297 186 Z" fill="#1E2A4A"/>
+  <path d="M300 226 Q282 240 288 256" stroke="#C4572E" stroke-width="10" stroke-linecap="round" fill="none"/>
+  <path d="M340 226 Q362 226 358 242" stroke="#C4572E" stroke-width="10" stroke-linecap="round" fill="none"/>
+
+  <!-- Lectern -->
+  <rect x="282" y="236" width="76" height="16" rx="6" fill="#26345C"/>
+  <path d="M290 252 L350 252 L356 362 L284 362 Z" fill="#1E2A4A"/>
+
+  <!-- Speech arcs -->
+  <g fill="none" stroke="#D9A441" stroke-width="6" stroke-linecap="round">
+    <path d="M354 176 Q364 186 354 196"/>
+    <path d="M366 164 Q382 186 366 208"/>
+    <path d="M378 152 Q400 186 378 220"/>
+  </g>
+
+  <!-- Speaker's words -->
+  <rect x="418" y="106" width="176" height="46" rx="23" fill="#1E2A4A"/>
+  <text x="506" y="136" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="600" fill="#FAF6EE">Good morning, all</text>
+
+  <!-- Listeners -->
+  <g>
+    <circle cx="80" cy="330" r="24" fill="#8A5A3C"/>
+    <path d="M40 402 Q40 356 80 356 Q120 356 120 402 Z" fill="#6E8B6B"/>
+    <rect x="24" y="268" width="112" height="36" rx="18" fill="#FFFFFF" stroke="#E6DCCB" stroke-width="2"/>
+    <text x="80" y="292" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="600" fill="#1E2A4A">Good day</text>
+  </g>
+  <g>
+    <circle cx="205" cy="330" r="24" fill="#C58B63"/>
+    <path d="M165 402 Q165 356 205 356 Q245 356 245 402 Z" fill="#3F5E8C"/>
+    <rect x="149" y="268" width="112" height="36" rx="18" fill="#FFFFFF" stroke="#E6DCCB" stroke-width="2"/>
+    <text x="205" y="292" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="600" fill="#1E2A4A">早上好</text>
+  </g>
+  <g>
+    <circle cx="435" cy="330" r="24" fill="#8A5A3C"/>
+    <path d="M395 402 Q395 356 435 356 Q475 356 475 402 Z" fill="#C4572E"/>
+    <rect x="379" y="268" width="112" height="36" rx="18" fill="#FFFFFF" stroke="#E6DCCB" stroke-width="2"/>
+    <text x="435" y="292" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="600" fill="#1E2A4A">Xin chào</text>
+  </g>
+  <g>
+    <circle cx="560" cy="330" r="24" fill="#B57A4E"/>
+    <path d="M520 402 Q520 356 560 356 Q600 356 600 402 Z" fill="#D9A441"/>
+    <rect x="504" y="268" width="112" height="36" rx="18" fill="#FFFFFF" stroke="#E6DCCB" stroke-width="2"/>
+    <text x="560" y="292" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="600" fill="#1E2A4A">Kumusta</text>
+  </g>
+</svg>
