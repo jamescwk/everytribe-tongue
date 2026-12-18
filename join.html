@@ -188,6 +188,10 @@
 
   // ---------- Bible verses the speaker has mentioned (reference only) ----------
   // The admin sends the whole list each time; the phone keeps it for the session so it can be opened any time.
+  // Sessions kept in this browser are wiped after cfg.retentionDays (see common.js). This one is never wiped while open.
+  trackSession(sessionId);
+  const pruneOld = () => pruneSessions(cfg.retentionDays, sessionId);
+  pruneOld(); setInterval(pruneOld, 3600000);
   const VKEY = "et-verses-" + sessionId;
   let verses = (loadJSON(VKEY, []) || []).map((r) => Bible.clean(r)).filter(Boolean); // oldest first
   let verseOpen = false;

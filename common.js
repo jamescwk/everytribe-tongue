@@ -12,6 +12,45 @@ function removeKey(key) {
   try { localStorage.removeItem(key); } catch (e) { /* ignore */ }
 }
 
+// ---------- Keeping stored sessions for a limited time ----------
+// Everything about a session (lines, verses, settings, keys) lives in this browser under keys that end in
+// the session code, for example "et-history-ABCDE12345". A small list remembers when each session began.
+// A session older than cfg.retentionDays is wiped every time a page opens and once an hour after that.
+const SESSION_LIST = "et-sessions";
+const sessionKeys = (id) => {
+  const out = [];
+  try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && /^et-/.test(k) && k.endsWith("-" + id)) out.push(k); } } catch (e) { /* ignore */ }
+  return out;
+};
+function forgetSession(id) {
+  if (!id) return;
+  sessionKeys(id).forEach(removeKey);
+  const list = loadJSON(SESSION_LIST, {}) || {};
+  if (id in list) { delete list[id]; saveJSON(SESSION_LIST, list); }
+}
+// Remember when a session began. Call once per page load.
+function trackSession(id, startedAt) {
+  const list = loadJSON(SESSION_LIST, {}) || {};
+  if (!list[id]) { list[id] = startedAt || Date.now(); saveJSON(SESSION_LIST, list); }
+}
+// Wipe sessions older than `days`. `keepId` (the session in use) is never wiped. Returns the codes wiped.
+function pruneSessions(days, keepId) {
+  const limit = Number(days);
+  if (!limit || limit <= 0) return [];
+  const list = loadJSON(SESSION_LIST, {}) || {};
+  // Leftovers from before this list existed: start counting from now.
+  try {
+    const seen = new Set();
+    for (let i = 0; i < localStorage.length; i++) { const m = /^et-.+-([A-Z0-9]{6,12})$/.exec(localStorage.key(i) || ""); if (m) seen.add(m[1]); }
+    seen.forEach((id) => { if (!list[id]) list[id] = Date.now(); });
+  } catch (e) { /* ignore */ }
+  const cutoff = Date.now() - limit * 86400000;
+  const gone = Object.keys(list).filter((id) => id !== keepId && list[id] < cutoff);
+  gone.forEach((id) => { sessionKeys(id).forEach(removeKey); delete list[id]; });
+  saveJSON(SESSION_LIST, list);
+  return gone;
+}
+
 function newSessionId() {
   const chars = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // no 0/O or 1/I/L
   let id = "";

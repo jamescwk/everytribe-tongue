@@ -191,8 +191,8 @@ async function bootAdmin() {
   function loadSession() {
     const s = loadJSON("et-session", null);
     if (s && s.id && Date.now() - s.lastActive < SIX_HOURS) return s;
-    if (s && s.id) { removeKey("et-history-" + s.id); removeKey("et-calls-" + s.id); }
-    const fresh = { id: newSessionId(), lastActive: Date.now() };
+    if (s && s.id) forgetSession(s.id);
+    const fresh = { id: newSessionId(), lastActive: Date.now(), started: Date.now() };
     saveJSON("et-session", fresh);
     return fresh;
   }
@@ -211,6 +211,10 @@ async function bootAdmin() {
   }
   const sessionId = session.id;
   const touch = () => { session.lastActive = Date.now(); saveJSON("et-session", session); };
+  // Old sessions are wiped after cfg.retentionDays (see common.js). The one in use is never wiped.
+  trackSession(sessionId, session.started || Date.now());
+  const prune = () => pruneSessions(cfg.retentionDays, sessionId);
+  prune(); setInterval(prune, 3600000);
 
   const HKEY = "et-history-" + sessionId, CKEY = "et-calls-" + sessionId;
   const history = loadJSON(HKEY, []);          // every line spoken this session
@@ -912,7 +916,7 @@ async function bootAdmin() {
 
   $("newSession").addEventListener("click", () => {
     if (!confirm("Start a new session? Participants will need the new link, and this session's lines will be cleared. Download the transcript first if you want to keep it.")) return;
-    removeKey(HKEY); removeKey(CKEY); removeKey("et-session");
+    forgetSession(sessionId); removeKey("et-session");
     location.reload();
   });
 

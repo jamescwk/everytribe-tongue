@@ -24,6 +24,7 @@ window.CONFIG = {
   sendSpacingMs: 300,
   // How often the admin page tells phones "the speaker is here", in seconds.
   heartbeatSeconds: 15,
+  retentionDays: 7, // sessions stored in a browser are deleted this many days after they began (0 = keep)
 
   // Admin PIN, stored as a fingerprint (hash), not the PIN itself. Empty means no PIN is asked.
   // To change it: open setpin.html on the site, type the new PIN, and paste the line it shows here.
